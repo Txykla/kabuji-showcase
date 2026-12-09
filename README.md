@@ -28,7 +28,6 @@ This repository is a **sanitized excerpt of a private, production system**, publ
 app/            FastAPI application: routers, services, schemas, auth
 database/       PostgreSQL schema
 frontend/       Pages, workspaces, and UI components
-monitoring/     VPS & AI-agent job/quota monitoring console (see its README)
 config.py       Settings loaded from environment (.env)
 webull_client.py  Standalone Webull account exploration script
 sync_portfolio.py Portfolio synchronization helper
