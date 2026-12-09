@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="เข้าสู่ระบบเจ้าของ — Kabuji Portfolio Intelligence">เข้าสู่ระบบเจ้าของ — Kabuji Portfolio Intelligence</title>
+    <script src="/assets/browser-preferences.js"></script>
+    <script src="/assets/ui-language.js"></script>
+    <script>
+        document.documentElement.dataset.theme = window.KabujiPreferences.getDisplay('theme') || 'dark';
+    </script>
+    <link rel="stylesheet" href="/assets/brand.css">
+    <link rel="stylesheet" href="/dashboard/components/owner_login.css">
+    <link rel="stylesheet" href="/assets/privacy.css">
+</head>
+<body>
+    <div class="owner-login-page">
+        <header class="owner-login-header">
+            <div class="owner-brand">
+                <img class="mascot" src="/assets/kabuji-mascot.svg" alt="Kabuji">
+                <img class="wordmark" src="/assets/kabuji-logo.svg" alt="Kabuji">
+            </div>
+            <div class="owner-display-controls">
+                <button type="button" class="language-toggle" data-testid="language-toggle" lang="en" aria-label="Switch to English">EN</button>
+                <button type="button"
+                    role="switch"
+                    aria-checked="false"
+                    aria-label="สลับธีมสว่างหรือมืด" data-i18n-aria-label="สลับธีมสว่างหรือมืด"
+                    data-testid="login-theme-switch"
+                    class="theme-switch">
+                    <span class="theme-switch-knob" aria-hidden="true"><svg class="ui-icon ui-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg#sun"></use></svg><svg class="ui-icon ui-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg#moon"></use></svg></span>
+                </button>
+            </div>
+        </header>
+
+        <main class="owner-login-main">
+            <section class="owner-login-card" aria-labelledby="owner-login-heading">
+                <div class="owner-login-hero">
+                    <div class="owner-login-hero-icon" aria-hidden="true">
+                        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/ui-icons.svg#lock"></use></svg>
+                    </div>
+                    <div>
+                        <h1 id="owner-login-heading" class="owner-login-title"><span data-i18n="ยืนยันตัวตนเจ้าของระบบด้วย Google">ยืนยันตัวตนเจ้าของระบบด้วย Google</span></h1>
+                        <p class="owner-login-subtitle">
+                            <span data-i18n="ป้องกันข้อมูลพอร์ตและราคาส่วนตัวทั้งหมดสำหรับเจ้าของบัญชีเดียวเท่านั้น">ป้องกันข้อมูลพอร์ตและราคาส่วนตัวทั้งหมดสำหรับเจ้าของบัญชีเดียวเท่านั้น</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div id="login-status-banner" class="owner-status-banner hidden" role="alert">
+                    <div id="login-status-title" class="owner-status-banner-title"></div>
+                    <div id="login-status-body"></div>
+                </div>
+
+                <div id="active-session-panel" class="owner-session-card hidden" data-testid="active-owner-session">
+                    <div id="active-owner-label" style="font-weight: 700;"></div>
+                    <div id="active-owner-meta" class="owner-session-meta"></div>
+                    <div class="owner-btn-stack" style="margin-top: 12px;">
+                        <a id="continue-dashboard-btn" data-testid="continue-dashboard-btn" href="/dashboard/" class="owner-btn-primary">
+                            <span data-i18n="เปิด Dashboard พอร์ตส่วนตัว">เปิด Dashboard พอร์ตส่วนตัว</span>
+                        </a>
+                        <button id="owner-signout-btn" data-testid="login-signout-btn" type="button" class="owner-btn-danger">
+                            <span data-i18n="ออกจากระบบ (Sign Out)">ออกจากระบบ (Sign Out)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="owner-policy-list">
+                    <ul>
+                        <li><span data-i18n="ใช้บัญชี Google ของเจ้าของที่ตั้งค่าไว้ล่วงหน้าเท่านั้น (ไม่มีระบบสมัครสมาชิกหรือสลับพอร์ตอื่น)">ใช้บัญชี Google ของเจ้าของที่ตั้งค่าไว้ล่วงหน้าเท่านั้น (ไม่มีระบบสมัครสมาชิกหรือสลับพอร์ตอื่น)</span></li>
+                        <li><span data-i18n="เข้าสู่ระบบด้วย Google เพื่อดูข้อมูลพอร์ตที่บันทึกไว้แบบ">เข้าสู่ระบบด้วย Google เพื่อดูข้อมูลพอร์ตที่บันทึกไว้แบบ</span> <strong><span data-i18n="Read-Only">Read-Only</span></strong> <span data-i18n="เท่านั้น ไม่ถือเป็นสิทธิ์ส่งคำสั่งเทรด">เท่านั้น ไม่ถือเป็นสิทธิ์ส่งคำสั่งเทรด</span></li>
+                        <li><span data-i18n="ซื้อขาย, Sync Webull, บันทึกฝาก–ถอน หรือแก้การตั้งค่า ต้องปลดล็อกด้วย Master Key ใน Dashboard">ซื้อขาย, Sync Webull, บันทึกฝาก–ถอน หรือแก้การตั้งค่า ต้องปลดล็อกด้วย Master Key ใน Dashboard</span></li>
+                    </ul>
+                </div>
+
+                <div id="login-actions-stack" class="owner-btn-stack">
+                    <a id="google-signin-btn" data-testid="google-signin-btn" href="/auth/google/start?next=%2Fdashboard%2F" class="owner-btn-primary">
+                        <span><span data-i18n="Sign in with Google · เข้าสู่ระบบด้วย Google">Sign in with Google · เข้าสู่ระบบด้วย Google</span></span>
+                    </a>
+                    <a id="google-switch-btn" data-testid="google-switch-btn" href="/auth/google/start?prompt=select_account&next=%2Fdashboard%2F" class="owner-btn-secondary hidden">
+                        <span><span data-i18n="ลองด้วยบัญชี Google อื่น (Switch Google Account)">ลองด้วยบัญชี Google อื่น (Switch Google Account)</span></span>
+                    </a>
+                    <button id="clear-auth-btn" data-testid="clear-auth-btn" type="button" class="owner-btn-secondary hidden">
+                        <span><span data-i18n="ล้างสถานะและออกจากระบบ (Reset Session)">ล้างสถานะและออกจากระบบ (Reset Session)</span></span>
+                    </button>
+                </div>
+
+                <footer class="owner-login-footer">
+                    <span><span data-i18n="สิทธิ์ Google: ชื่อ อีเมล และรูปโปรไฟล์">สิทธิ์ Google: ชื่อ อีเมล และรูปโปรไฟล์</span></span>
+                    <span><span data-i18n="ใช้ยืนยันเจ้าของพอร์ตส่วนตัวเท่านั้น">ใช้ยืนยันเจ้าของพอร์ตส่วนตัวเท่านั้น</span></span>
+                </footer>
+                <div class="privacy-links">
+                    <a href="/privacy" data-i18n="ความเป็นส่วนตัวและคุกกี้">ความเป็นส่วนตัวและคุกกี้</a>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/dashboard/components/owner_login.js" defer></script>
+</body>
+</html>

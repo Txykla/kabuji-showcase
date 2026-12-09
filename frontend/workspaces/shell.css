@@ -1,0 +1,666 @@
+[v-cloak] {
+    display: none !important;
+}
+
+.workspace-entry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 16px 0;
+    padding: 16px;
+    border: 1px solid var(--dash-border);
+    border-radius: 12px;
+    color: var(--dash-text);
+    background: var(--dash-surface);
+}
+.workspace-entry strong { font-size: 20px; }
+.workspace-entry p { color: var(--dash-muted); font-size: 14px; }
+.workspace-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--dash-border);
+    border-radius: 8px;
+    color: var(--dash-text);
+    background: var(--dash-surface);
+    font-size: 14px;
+}
+.workspace-guest-link { margin-top: 16px; }
+#app-preloader {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    background: #071920;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+#app-preloader.fade-out {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+html[data-theme="light"] #app-preloader {
+    background: #eff9f8;
+    color: #18323a;
+}
+html[data-theme="light"] #app-preloader h2 {
+    color: #16313a;
+}
+html[data-theme="light"] #app-preloader p,
+html[data-theme="light"] #app-preloader .kabuji-preloader-meta {
+    color: #516c74;
+}
+html[data-theme="light"] #app-preloader .kabuji-track {
+    background: #cfe2e4;
+}
+html[data-theme="light"] #preloader-reload-btn {
+    background: #ffffff;
+    color: #172930;
+    border-color: #cfe2e4;
+}
+.tv-current-symbol {
+    padding: 2px 8px;
+    border: 1px solid var(--dash-border);
+    border-radius: 8px;
+    background: var(--dash-background);
+    color: var(--dash-text);
+    font: 700 13px ui-monospace, monospace;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+}
+.tv-picker { position: relative; flex: 0 1 340px; min-width: 0; }
+.tv-picker-control {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    border: 1px solid var(--dash-border);
+    border-radius: 9px;
+    background: var(--dash-background);
+    color: var(--dash-text);
+}
+.tv-picker-control:focus-within { border-color: #0284c7; outline: 2px solid #0284c7; outline-offset: 1px; }
+.tv-picker-search-icon { position: absolute; inset-inline-start: 12px; top: 50%; translate: 0 -50%; pointer-events: none; color: var(--dash-muted); }
+.tv-picker input {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 8px 0 36px;
+    border-radius: 8px 0 0 8px;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    outline: 0;
+}
+.tv-picker input::placeholder { color: var(--dash-muted); font-size: 14px; }
+.tv-picker-toggle { display: grid; place-items: center; min-height: 44px; border-inline-start: 1px solid var(--dash-border); }
+.tv-picker-toggle svg { transform: rotate(90deg); }
+.tv-picker-toggle[aria-expanded="true"] svg { transform: rotate(-90deg); }
+.tv-picker-panel {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + 6px);
+    z-index: 40;
+    max-height: min(320px, 46dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--dash-border);
+    border-radius: 9px;
+    background: var(--dash-surface);
+    color: var(--dash-text);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .22);
+}
+.tv-picker-group, .tv-picker-empty { padding: 8px 12px; color: var(--dash-muted); font-size: 13px; }
+.tv-picker-group { background: var(--dash-background); }
+.tv-picker-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 12px;
+    color: inherit;
+    font-size: 14px;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+.tv-picker-option small { color: var(--dash-muted); font-size: 13px; text-align: end; }
+.tv-picker-option:hover, .tv-picker-option[aria-selected="true"] { background: var(--dash-background); box-shadow: inset 3px 0 #0284c7; }
+.tv-picker-option[aria-current="true"] strong { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 639px) {
+    .tv-picker { flex-basis: 100%; }
+}
+@media (max-width: 767px) {
+    #app {
+        padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+}
+#agent-positions-section, #portfolio-orders-section, #research-journal-container, [data-order-id], #tvChartSection, #batchDeskSection {
+    scroll-margin-top: 7.5rem;
+}
+@media (max-width: 1023px) {
+    #agent-positions-section, #portfolio-orders-section, #research-journal-container, [data-order-id], #tvChartSection, #batchDeskSection {
+        scroll-margin-top: 9.5rem;
+    }
+}
+.kabuji-header [data-testid="role-badge"] {
+    color: #172930 !important;
+}
+.kabuji-header button:focus-visible,
+.kabuji-header a:focus-visible,
+.kabuji-header select:focus-visible,
+.kabuji-mobile-nav button:focus-visible {
+    outline: 2px solid #007d95;
+    outline-offset: 2px;
+}
+.kabuji-mobile-nav {
+    background: rgba(7, 25, 32, 0.96);
+    border-color: #1c3a45;
+    color: #94a3b8;
+}
+.kabuji-mobile-nav button {
+    color: inherit;
+    min-height: 48px;
+}
+.kabuji-mobile-nav button[aria-current="page"] {
+    color: #38bdf8;
+    font-weight: 700;
+}
+html[data-theme="light"] .kabuji-mobile-nav {
+    background: rgba(255, 255, 255, 0.96);
+    border-color: #cfe2e4;
+    color: #516c74;
+    box-shadow: 0 -2px 14px rgba(16, 55, 70, 0.08);
+}
+html[data-theme="light"] .kabuji-mobile-nav button[aria-current="page"] {
+    color: #007d95;
+}
+html[data-theme="light"] .personal-workspace {
+    background-color: #ffffff !important;
+    border-color: #cfe2e4 !important;
+    color: #16313a !important;
+}
+html[data-theme="light"] .personal-workspace select {
+    background-color: #f3fafb !important;
+    border-color: #b7d3d6 !important;
+    color: #16313a !important;
+}
+html[data-theme="light"] .personal-workspace .text-slate-300,
+html[data-theme="light"] .personal-workspace .text-slate-400 {
+    color: #3d5a63 !important;
+}
+html[data-theme="light"] .personal-workspace .text-amber-300 {
+    color: #9a3412 !important;
+}
+html[data-theme="light"] .personal-workspace .text-sky-200 {
+    color: #0369a1 !important;
+}
+html[data-theme="light"] .personal-shortcuts button {
+    background: #f3fafb;
+    border-color: #b7d3d6;
+    color: #16313a;
+}
+html[data-theme="light"] .personal-shortcuts button:hover:not(:disabled) {
+    background: #e2f1f2;
+}
+html[data-theme="light"] #research-journal-container .rj-panel {
+    --rj-bg: #ffffff;
+    --rj-surface: #f3fafb;
+    --rj-border: #cfe2e4;
+    --rj-text: #16313a;
+    --rj-muted: #516c74;
+    --rj-primary: #007d95;
+    --rj-primary-soft: #e6f7f9;
+    --rj-primary-border: #99dce3;
+    --rj-danger-bg: #fef2f2;
+    --rj-danger-text: #b91c1c;
+    --rj-danger-border: #fecaca;
+    --rj-success-bg: #ecfdf5;
+    --rj-success-text: #047857;
+    --rj-success-border: #a7f3d0;
+    --rj-warn-bg: #fffbeb;
+    --rj-warn-text: #b45309;
+    --rj-warn-border: #fde68a;
+    box-shadow: 0 2px 10px rgba(16, 55, 70, 0.06);
+}
+html[data-theme="light"] #research-journal-container .rj-briefing-narrative,
+html[data-theme="light"] #research-journal-container .rj-evidence-item {
+    background: #f3fafb;
+}
+html[data-theme="light"] #app > div:not([class*="fixed"]) .bg-indigo-950\/60 {
+    background-color: #eef2ff !important;
+    border-color: #c7d2fe !important;
+}
+html[data-theme="light"] #app > div:not([class*="fixed"]) .text-indigo-200\/80 {
+    color: #3730a3 !important;
+}
+html[data-theme="light"] #app > div:not([class*="fixed"]) .bg-rose-950\/40 {
+    background-color: #fff1f2 !important;
+    border-color: #fecdd3 !important;
+}
+html[data-theme="light"] #app > div:not([class*="fixed"]) .bg-sky-950\/60 {
+    background-color: #e6f7f9 !important;
+    border-color: #99dce3 !important;
+}
+html[data-theme="light"] #app > div:not([class*="fixed"]) .text-sky-300 {
+    color: #0369a1 !important;
+}
+html[data-theme="light"] #app > div:not([class*="fixed"]) .text-purple-200,
+html[data-theme="light"] #app > div:not([class*="fixed"]) .text-purple-300 {
+    color: #6d28d9 !important;
+}
+html[data-theme="light"] #app > div:not([class*="fixed"]) .bg-purple-950\/50 {
+    background-color: #f3e8ff !important;
+    border-color: #d8b4fe !important;
+}
+html[data-theme="light"] #app > div:not([class*="fixed"]) .kabuji-loading-badge {
+    color: #007d95 !important;
+    background-color: #e6f7f9 !important;
+    border-color: #99dce3 !important;
+}
+html[data-theme="light"] #app > div:not([class*="fixed"]) tr.bg-sky-950 {
+    background-color: #e0f2fe !important;
+}
+dialog#kabuji-nav-drawer {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    background: rgba(2, 6, 23, 0.6);
+    color: #f1f5f9;
+    overscroll-behavior: contain;
+}
+dialog#kabuji-nav-drawer[open] {
+    display: flex;
+    align-items: stretch;
+}
+dialog#kabuji-nav-drawer::backdrop {
+    background: transparent;
+}
+#kabuji-nav-drawer .kabuji-drawer-panel {
+    width: min(20rem, 86vw);
+    max-width: 100%;
+    height: 100%;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #071920;
+    color: #f1f5f9;
+    border-right: 1px solid #1c3a45;
+    padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(1.25rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+}
+#kabuji-nav-drawer .kabuji-drawer-divider {
+    border-color: #1c3a45;
+}
+#kabuji-nav-drawer .kabuji-drawer-meta {
+    background: #102831;
+    border-color: #1c3a45;
+    color: #cbd5e1;
+}
+#kabuji-nav-drawer .kabuji-drawer-close {
+    background: #102831;
+    border-color: #28464d;
+    color: #f1f5f9;
+}
+#kabuji-nav-drawer .kabuji-drawer-close:hover {
+    background: #173c4c;
+}
+#kabuji-nav-drawer .kabuji-drawer-item {
+    color: #cbd5e1;
+    border: 1px solid transparent;
+}
+#kabuji-nav-drawer .kabuji-drawer-item:hover {
+    background: #102831;
+    color: #ffffff;
+}
+#kabuji-nav-drawer .kabuji-drawer-item[aria-current="page"] {
+    background: rgba(14, 165, 233, 0.16);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #38bdf8;
+}
+#kabuji-nav-drawer button:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+}
+html[data-theme="light"] #kabuji-nav-drawer {
+    background: rgba(16, 55, 70, 0.35);
+}
+html[data-theme="light"] #kabuji-nav-drawer .kabuji-drawer-panel {
+    background: #ffffff;
+    color: #16313a;
+    border-right-color: #cfe2e4;
+}
+html[data-theme="light"] #kabuji-nav-drawer .kabuji-drawer-divider {
+    border-color: #dbe7ea;
+}
+html[data-theme="light"] #kabuji-nav-drawer .kabuji-drawer-meta {
+    background: #f3fafb;
+    border-color: #cfe2e4;
+    color: #294650;
+}
+html[data-theme="light"] #kabuji-nav-drawer .kabuji-drawer-close {
+    background: #f3fafb;
+    border-color: #cfe2e4;
+    color: #172930;
+}
+html[data-theme="light"] #kabuji-nav-drawer .kabuji-drawer-close:hover {
+    background: #e2f1f2;
+}
+html[data-theme="light"] #kabuji-nav-drawer .kabuji-drawer-item {
+    color: #294650;
+}
+html[data-theme="light"] #kabuji-nav-drawer .kabuji-drawer-item:hover {
+    background: #f3fafb;
+    color: #16313a;
+}
+html[data-theme="light"] #kabuji-nav-drawer .kabuji-drawer-item[aria-current="page"] {
+    background: #e6f7f9;
+    border-color: #99dce3;
+    color: #007d95;
+}
+html[data-theme="light"] #kabuji-nav-drawer button:focus-visible {
+    outline: 2px solid #007d95;
+    outline-offset: 2px;
+}
+
+.live-orders {
+    background: var(--dash-surface);
+    color: var(--dash-text);
+    border: 1px solid var(--dash-border);
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+.live-orders-heading { padding: 12px 16px; min-height: 44px; cursor: pointer; }
+.live-orders-heading > span { display: inline-block; margin-inline-end: 12px; }
+.live-orders-content { padding: 0 16px 14px; }
+.live-orders-controls, .live-orders-list li > div { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
+.live-orders-controls { justify-content: space-between; }
+.live-orders-controls button { min-height: 44px; border: 1px solid var(--dash-border); border-radius: 8px; padding: 8px 12px; }
+.live-orders-controls button:disabled { opacity: .55; }
+.live-orders-heading:focus-visible, .live-orders-controls button:focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
+.live-orders-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; margin-top: 10px; }
+.live-orders-list li { min-width: 0; border: 1px solid var(--dash-border); border-radius: 8px; padding: 10px; }
+.live-orders-list time, .live-orders-list small { display: block; }
+.live-orders small, .live-orders time, .live-orders-controls p, .live-orders-heading [role="status"] { color: var(--dash-muted); font-size: 13px; }
+.live-orders-tag { border: 1px solid var(--dash-border); border-radius: 6px; padding: 2px 6px; font-size: 13px; }
+
+/* Wave-1 Performance Containment & Horizontal Table Scroll Affordance */
+@supports (content-visibility: auto) {
+    .kabuji-deferred-section {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 420px;
+    }
+}
+
+.kabuji-table-scroll {
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    background:
+        linear-gradient(to right, var(--dash-surface, #102831) 30%, transparent) left center / 24px 100% no-repeat local,
+        linear-gradient(to left, var(--dash-surface, #102831) 30%, transparent) right center / 24px 100% no-repeat local,
+        radial-gradient(farthest-side at 0 50%, rgba(2, 6, 23, 0.45), transparent) left center / 12px 100% no-repeat scroll,
+        radial-gradient(farthest-side at 100% 50%, rgba(2, 6, 23, 0.45), transparent) right center / 12px 100% no-repeat scroll;
+}
+html[data-theme="light"] .kabuji-table-scroll {
+    background:
+        linear-gradient(to right, #ffffff 30%, transparent) left center / 24px 100% no-repeat local,
+        linear-gradient(to left, #ffffff 30%, transparent) right center / 24px 100% no-repeat local,
+        radial-gradient(farthest-side at 0 50%, rgba(16, 55, 70, 0.16), transparent) left center / 12px 100% no-repeat scroll,
+        radial-gradient(farthest-side at 100% 50%, rgba(16, 55, 70, 0.16), transparent) right center / 12px 100% no-repeat scroll;
+}
+
+/* Holdings Search, Sort & CSV Toolbar */
+.kabuji-holdings-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.kabuji-holdings-search {
+    min-width: 170px;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--dash-border, #28464d);
+    background: var(--dash-background, #071920);
+    color: var(--dash-text, #e2e8f0);
+    font-size: 12px;
+    outline: none;
+}
+.kabuji-holdings-search:focus {
+    border-color: #0284c7;
+}
+.kabuji-export-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid #0284c7;
+    background: rgba(2, 132, 199, 0.14);
+    color: #38bdf8;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.kabuji-export-btn:hover:not(:disabled) {
+    background: rgba(2, 132, 199, 0.28);
+}
+.kabuji-export-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+html[data-theme="light"] .kabuji-export-btn {
+    color: #0369a1;
+    background: #e6f7f9;
+    border-color: #99dce3;
+}
+html[data-theme="light"] .kabuji-export-btn:hover:not(:disabled) {
+    background: #cfeff3;
+}
+
+/* Quick Command Trigger & Palette Dialog */
+.kabuji-cmd-trigger {
+    border-color: #cfe2e4;
+    background: #f3fafb;
+    color: #172930;
+}
+.kabuji-cmd-trigger:hover {
+    background: #e2f1f2;
+}
+.kabuji-kbd {
+    font-family: ui-monospace, monospace;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+}
+dialog#kabuji-command-palette {
+    margin: auto;
+    padding: 0;
+    border: 0;
+    width: min(560px, 92vw);
+    max-width: 92vw;
+    border-radius: 14px;
+    background: transparent;
+    color: #f1f5f9;
+    overflow: visible;
+}
+dialog#kabuji-command-palette::backdrop {
+    background: rgba(2, 6, 23, 0.65);
+    backdrop-filter: blur(3px);
+}
+.kabuji-cmd-panel {
+    background: #071920;
+    border: 1px solid #1c3a45;
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+.kabuji-cmd-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid #1c3a45;
+}
+.kabuji-cmd-header input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    color: #f8fafc;
+    font-size: 14px;
+    outline: none;
+}
+.kabuji-cmd-header input::placeholder {
+    color: #94a3b8;
+}
+.kabuji-cmd-close {
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid #28464d;
+    background: #102831;
+    color: #cbd5e1;
+    cursor: pointer;
+}
+.kabuji-cmd-list {
+    max-height: min(340px, 55dvh);
+    overflow-y: auto;
+    padding: 6px;
+    margin: 0;
+    list-style: none;
+}
+.kabuji-cmd-list button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #e2e8f0;
+    text-align: left;
+    font-size: 13px;
+    cursor: pointer;
+}
+.kabuji-cmd-list button.is-active,
+.kabuji-cmd-list button:hover {
+    background: #102831;
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #ffffff;
+}
+.kabuji-cmd-hint {
+    color: #94a3b8;
+    font-size: 11px;
+    font-family: ui-monospace, monospace;
+    flex-shrink: 0;
+}
+.kabuji-cmd-empty {
+    padding: 20px 12px;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 13px;
+}
+.kabuji-cmd-footer {
+    display: flex;
+    gap: 14px;
+    padding: 8px 14px;
+    border-top: 1px solid #1c3a45;
+    font-size: 11px;
+    color: #94a3b8;
+    background: #061318;
+}
+html[data-theme="light"] .kabuji-cmd-panel {
+    background: #ffffff;
+    border-color: #cfe2e4;
+    color: #16313a;
+}
+html[data-theme="light"] .kabuji-cmd-header,
+html[data-theme="light"] .kabuji-cmd-footer {
+    border-color: #dbe7ea;
+}
+html[data-theme="light"] .kabuji-cmd-header input {
+    color: #16313a;
+}
+html[data-theme="light"] .kabuji-cmd-close {
+    background: #f3fafb;
+    border-color: #cfe2e4;
+    color: #172930;
+}
+html[data-theme="light"] .kabuji-cmd-list button {
+    color: #16313a;
+}
+html[data-theme="light"] .kabuji-cmd-list button.is-active,
+html[data-theme="light"] .kabuji-cmd-list button:hover {
+    background: #e6f7f9;
+    border-color: #99dce3;
+    color: #007d95;
+}
+html[data-theme="light"] .kabuji-cmd-footer {
+    background: #f3fafb;
+    color: #516c74;
+}
+html[data-theme="light"] .kabuji-cmd-header input::placeholder,
+html[data-theme="light"] .kabuji-cmd-hint,
+html[data-theme="light"] .kabuji-cmd-empty {
+    color: #516c74;
+}
+dialog#kabuji-command-palette button:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+}
+html[data-theme="light"] dialog#kabuji-command-palette button:focus-visible {
+    outline: 2px solid #007d95;
+    outline-offset: 2px;
+}
+.kabuji-cmd-header:focus-within {
+    box-shadow: inset 0 -2px 0 #38bdf8;
+}
+html[data-theme="light"] .kabuji-cmd-header:focus-within {
+    box-shadow: inset 0 -2px 0 #007d95;
+}
+#kabuji-nav-drawer .kabuji-drawer-cmd {
+    background: #102831;
+    border-color: #1c3a45;
+    color: #e2e8f0;
+}
+#kabuji-nav-drawer .kabuji-drawer-cmd:hover {
+    border-color: rgba(56, 189, 248, 0.45);
+}
+#kabuji-nav-drawer .kabuji-kbd {
+    border-color: #28464d;
+    background: #071920;
+    color: #cbd5e1;
+}
+html[data-theme="light"] #kabuji-nav-drawer .kabuji-drawer-cmd {
+    background: #f3fafb;
+    border-color: #cfe2e4;
+    color: #16313a;
+}
+html[data-theme="light"] #kabuji-nav-drawer .kabuji-drawer-cmd:hover {
+    background: #e6f7f9;
+    border-color: #99dce3;
+    color: #007d95;
+}
+html[data-theme="light"] #kabuji-nav-drawer .kabuji-kbd {
+    border-color: #cfe2e4;
+    background: #ffffff;
+    color: #172930;
+}

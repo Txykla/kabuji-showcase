@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="Webull Portfolio &amp; Trading Engine">พอร์ตและการซื้อขาย Webull</title>
+    <script src="assets/browser-preferences.js"></script>
+    <script src="assets/ui-language.js?v=20261128"></script>
+    <script>
+        document.documentElement.dataset.theme = window.KabujiPreferences.getDisplay('theme') || 'dark';
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <!-- Robust Multi-CDN Vue 3 Loading -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+    <script>
+        if (typeof Vue === 'undefined') {
+            document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.min.js"><\/script>');
+        }
+        if (typeof Vue === 'undefined') {
+            document.write('<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"><\/script>');
+        }
+    </script>
+    <link rel="stylesheet" href="components/research_journal_panel.css">
+    <link rel="stylesheet" href="components/portfolio_news_panel.css">
+    <link rel="stylesheet" href="assets/brand.css?v=20261122-icons">
+    <link rel="stylesheet" href="assets/privacy.css">
+    <link rel="stylesheet" href="components/dashboard.css?v=20261119-i18n">
+    <link rel="stylesheet" href="workspaces/shell.css">
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen">
+    <!-- Fullscreen Kabuji Mascot Preloader (ซ่อน Mustache tag ระหว่างโหลด) -->
+    <div id="app-preloader">
+        <div class="mb-3 flex flex-col items-center gap-2">
+            <img src="assets/kabuji-logo.svg" alt="Kabuji" fetchpriority="high" decoding="async" class="h-12 w-auto object-contain">
+            <div class="kabuji-loader" role="status" aria-label="Loading" data-i18n-aria-label="Loading">
+                <div class="kabuji-track"></div>
+                <img class="kabuji-fly" src="assets/kabuji-mascot.svg" alt="" fetchpriority="high" decoding="async">
+            </div>
+        </div>
+        <h2 class="text-base font-extrabold tracking-wider text-white uppercase text-center">
+            <span data-i18n="Portfolio Intelligence Engine">Portfolio Intelligence Engine</span>
+        </h2>
+        <p class="text-xs text-slate-400 mt-1.5 flex items-center gap-2">
+            <span class="inline-block w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+            <span><span data-i18n="กำลังเตรียมหน้าจอและโหลดข้อมูลพอร์ต...">กำลังเตรียมหน้าจอและโหลดข้อมูลพอร์ต...</span></span>
+        </p>
+        <div class="kabuji-preloader-meta mt-4 flex items-center gap-3 text-[11px] font-mono text-slate-500">
+            <span><span data-i18n="Portfolio View">Portfolio View</span></span>
+            <span>•</span>
+            <span><span data-i18n="Analytics">Analytics</span></span>
+            <span>•</span>
+            <span><span data-i18n="Research Journal">Research Journal</span></span>
+        </div>
+        <button id="preloader-reload-btn" onclick="window.location.reload()" class="hidden mt-6 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg border border-slate-700 transition cursor-pointer">
+            <span data-i18n="โหลดใหม่ (Reload)">โหลดใหม่ (Reload)</span>
+        </button>
+    </div>
+
+    <div id="app" data-workspace="combined" data-playground-href="/dashboard/playground" data-account-href="/dashboard/"
+        v-cloak class="px-3 pb-24 md:px-6 md:pb-8 max-w-7xl mx-auto">
+        <!-- Compact header: navigation and display preferences only. -->
+        <header class="kabuji-header sticky top-0 z-40 border-b -mx-3 px-3 md:-mx-6 md:px-6">
+            <div class="kabuji-topbar">
+                <div class="kabuji-brand-group">
+                    <button type="button"
+                        ref="menuTrigger"
+                        data-testid="hamburger-menu-btn"
+                        aria-controls="kabuji-nav-drawer"
+                        :aria-expanded="isMenuOpen ? 'true' : 'false'"
+                        :aria-label="t('เปิดเมนูนำทาง (Open navigation menu)')"
+                        :title="t('เมนูนำทาง (Navigation menu)')"
+                        @click="toggleNavMenu"
+                        class="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 inline-flex items-center justify-center cursor-pointer transition">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                            <line x1="4" y1="6" x2="20" y2="6"></line>
+                            <line x1="4" y1="12" x2="20" y2="12"></line>
+                            <line x1="4" y1="18" x2="20" y2="18"></line>
+                        </svg>
+                    </button>
+                    <button type="button" @click="selectMainTab(isPlayground ? 'muse' : 'overview')" class="shrink-0 text-left flex items-center gap-1.5 cursor-pointer" :aria-label="t('Kabuji Portfolio Intelligence home')">
+                        <img src="assets/kabuji-mascot.svg" alt="" class="w-9 h-9 sm:w-10 sm:h-10 object-contain shrink-0">
+                        <img src="assets/kabuji-logo.svg" alt="Kabuji" class="kabuji-wordmark w-16 h-8 sm:w-20 sm:h-9 object-contain shrink-0">
+                    </button>
+                </div>
+                <nav :aria-label="t('เมนูหลัก (Main navigation)')" class="desktop-navigation">
+                    <button v-for="item in mainNavItems" :key="item.id"
+                        type="button"
+                        @click="selectMainTab(item.id)"
+                        :aria-current="currentTab === item.id ? 'page' : null"
+                        :data-testid="'desktop-nav-' + item.id"
+                        :title="t(item.fullLabel || item.label)"
+                        :class="currentTab === item.id ? 'border-sky-600 font-bold' : 'border-transparent opacity-75 hover:opacity-100'"
+                        class="text-xs lg:text-[13px] font-semibold border-b-2 px-2 py-1 transition whitespace-nowrap cursor-pointer relative inline-flex items-center gap-1 min-h-[34px]">
+                        <span>{{ t(item.label) }}</span>
+                        <span v-if="item.id === 'muse' && museContextReady && museConfig.trading_halted" class="w-2 h-2 rounded-full bg-rose-500"></span>
+                    </button>
+                </nav>
+                <div class="kabuji-utilities">
+                    <button type="button" ref="cmdTrigger" @click="openCommandPalette" data-testid="quick-cmd-btn"
+                        :aria-label="t('เปิดคำสั่งด่วน (Ctrl+K)')" :title="t('ค้นหาคำสั่งหรือหุ้น (Ctrl+K)')"
+                        class="kabuji-cmd-trigger hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition min-h-[34px]">
+                        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#search"></use></svg>
+                        <span>{{ t("ค้นหา") }}</span>
+                        <kbd class="kabuji-kbd">Ctrl K</kbd>
+                    </button>
+                    <button type="button" @click="toggleLanguage" data-testid="language-toggle" class="language-toggle"
+                        :lang="uiLanguage === 'th' ? 'en' : 'th'"
+                        :aria-label="uiLanguage === 'th' ? 'Switch to English' : 'เปลี่ยนเป็นภาษาไทย'"
+                        :title="uiLanguage === 'th' ? 'Switch to English' : 'เปลี่ยนเป็นภาษาไทย'">{{ uiLanguage === 'th' ? 'EN' : 'ไทย' }}</button>
+                    <button v-if="!isPlayground" type="button" @click="toggleCurrency" data-testid="currency-toggle" :aria-label="t('สลับสกุลเงินทั้งหน้า')"
+                        class="currency-toggle"
+                        :title="t('สลับแสดงสกุลเงิน THB หรือ USD')">
+                        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#currency"></use></svg>
+                        <span>{{ currencyMode }}</span>
+                    </button>
+                    <button type="button" role="switch"
+                        :aria-checked="theme === 'light' ? 'true' : 'false'"
+                        :aria-label="theme === 'light' ? t('สลับเป็นธีมมืด (Dark theme)') : t('สลับเป็นธีมสว่าง (Light theme)')"
+                        :title="t('สลับธีมสว่าง / มืด')"
+                        @click="toggleTheme"
+                        data-testid="theme-switch"
+                        class="theme-switch">
+                        <span class="theme-switch-knob" aria-hidden="true"><svg class="ui-icon ui-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#sun"></use></svg><svg class="ui-icon ui-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#moon"></use></svg></span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div v-if="isPlayground" class="workspace-entry" data-testid="paper-workspace-heading">
+            <div><strong>Playground</strong><p>{{ t('พอร์ตจำลอง · Paper USD') }}</p></div>
+            <a :href="accountHref" class="workspace-link" data-testid="account-workspace-link">{{ t('← บัญชีหลัก') }}</a>
+        </div>
+        <section v-if="!ownerAuthenticated" class="guest-dashboard" data-testid="guest-dashboard" aria-labelledby="guest-title">
+            <div class="guest-intro">
+                <p class="guest-eyebrow">Kabuji Portfolio Intelligence</p>
+                <h1 id="guest-title">{{ t(isPlayground ? 'ห้องทดลองกลยุทธ์' : 'พื้นที่ดูแลการลงทุนของคุณ') }}</h1>
+                <p>{{ t(isPlayground ? 'เข้าสู่ระบบด้วย Google ของเจ้าของเพื่อดูพอร์ตจำลองและ Journal' : 'เปิดดูหน้าจอได้ก่อน ข้อมูลบัญชีและการใช้งานแต่ละฟีเจอร์จะเปิดหลังเข้าสู่ระบบด้วย Google ของเจ้าของ') }}</p>
+                <p v-if="guestNotice" role="status">{{ t(guestNotice) }}</p>
+                    <button v-if="!ownerAuthenticated" type="button" @click="redirectToOwnerLogin()"
+                        data-testid="owner-login-btn"
+                        class="text-[11px] sm:text-xs bg-sky-100 hover:bg-sky-200 border border-sky-400 font-semibold px-2.5 py-1 rounded-xl transition inline-flex items-center gap-1 cursor-pointer min-h-[30px]">
+                        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#lock"></use></svg>
+                        <span>{{ t("เข้าสู่ระบบ Google") }}</span>
+                    </button>
+            </div>
+            <div class="guest-features">
+                <article v-for="feature in guestFeatures" :key="feature.id">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use :href="'assets/ui-icons.svg#' + feature.id"></use></svg><h2>{{ t(feature.label) }}</h2>
+                    <p>{{ t(feature.description) }}</p>
+                    <button type="button" @click="openGuestFeature(feature.id)" :data-testid="'guest-feature-' + feature.id">{{ t(feature.action) }} <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#arrow-up-right"></use></svg></button>
+                </article>
+            </div>
+            <a v-if="workspaceMode === 'account'" :href="playgroundHref" class="workspace-link workspace-guest-link"
+                data-testid="playground-workspace-link">{{ t('เปิด Playground') }} <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#arrow-up-right"></use></svg></a>
+            <p v-if="!isPlayground" class="guest-privacy">{{ t('ข้อมูลพอร์ตส่วนตัวยังถูกล็อก · ไม่มีการแสดงยอดบัญชีก่อนเข้าสู่ระบบ') }}</p>
+        </section>
+
+        <div v-if="ownerAuthenticated" class="owner-workspace" data-testid="owner-workspace">
+
+        <div v-if="actionSessionActive && actionSecondsLeft <= 120" class="session-banner" role="status">
+            <span>{{ t("สิทธิ์ทำรายการจะหมดอายุใน") }} {{ actionTimeLabel }} {{ t("· ดูพอร์ตและกราฟต่อได้") }}</span><button @click="openLoginModal">{{ t("ยืนยันสิทธิ์ใหม่") }}</button>
+        </div>
+        <div v-if="sessionTimeoutAlert" class="session-banner" role="status">
+            <span>{{ t("สิทธิ์ทำรายการหมดอายุแล้ว · ยังดูข้อมูลได้ ยืนยันรหัสก่อนส่งคำสั่งหรือเปลี่ยนโหมด AI") }}</span><button @click="openLoginModal">{{ t("ยืนยันสิทธิ์") }}</button><button @click="sessionTimeoutAlert = false" :aria-label="t('ปิดแจ้งเตือน')">✕</button>
+        </div>
+        <p v-if="workspaceNotice" role="status" class="text-xs text-sky-200 my-2" data-testid="workspace-notice">{{ t(workspaceNotice) }}</p>
+        <div v-if="workspaceDrawerOpen" class="workspace-backdrop" @click.self="closeWorkspaceDrawer" @keydown.esc="closeWorkspaceDrawer">
+            <aside id="workspace-drawer" ref="workspaceDrawer" class="workspace-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" @keydown.tab="trapDrawerFocus">
+                <div class="flex items-center justify-between gap-3"><h2 id="drawer-title" class="font-bold">{{ t("งานประจำวันและสถานะระบบ") }}</h2><button @click="closeWorkspaceDrawer" :aria-label="t('ปิดแถบงาน')">✕</button></div>
+                <p class="text-xs text-slate-400">{{ selectedMusePortfolio }} · {{ getRoleBadgeText() }}</p>
+                <p class="text-xs text-slate-300" role="status">{{ workspaceMessage }}</p>
+                <p class="text-xs text-slate-400">{{ t("รับข้อมูลยอดพอร์ต:") }} {{ museReadState.portfolio.receivedAt ? formatBkkTime(museReadState.portfolio.receivedAt) : t("ยังไม่มี") }} {{ t("· ไม่ใช่เวลาราคา quote") }}</p>
+                <ul v-if="workspaceErrors.length" class="text-xs text-amber-300" data-testid="workspace-errors"><li v-for="entry in workspaceErrors" :key="entry.key">{{ entry.message }}</li></ul>
+                <div class="personal-shortcuts" :aria-label="t('ทางลัดงานประจำวัน')">
+                    <button @click="closeWorkspaceDrawer(); openBriefingTab()" data-testid="open-briefing">{{ t("สรุปวันนี้") }}</button>
+                    <button @click="closeWorkspaceDrawer(); openJournalTab()" data-testid="open-journal">{{ t("วิจัยและบันทึก") }}</button>
+                    <button @click="closeWorkspaceDrawer(); openPortfolioSection('orders')" data-testid="open-orders">{{ t("คำสั่งในพอร์ต") }}</button>
+                    <button @click="closeWorkspaceDrawer(); openPortfolioSection('positions')" data-testid="open-positions">{{ t("ตำแหน่งถือครอง") }}</button>
+                    <button @click="loadMuseData" :disabled="!ownerAuthenticated || authRole === 'PUBLIC'" data-testid="refresh-workspace">{{ t("รีเฟรชข้อมูลพอร์ต") }}</button>
+                    <button v-if="journalReturnContext && journalReturnContext.portfolio === selectedMusePortfolio" @click="closeWorkspaceDrawer(); returnToJournal()" data-testid="back-to-journal">{{ t("← กลับไปบันทึกเดิม") }}</button>
+                    <button v-if="!isPlayground" @click="closeWorkspaceDrawer(); currentTab = 'trade'">{{ t("โต๊ะส่งคำสั่ง &amp; กราฟ") }}</button>
+                    <button @click="closeWorkspaceDrawer(); selectMainTab('vault')">{{ t("ความปลอดภัย &amp; การตั้งค่า") }}</button>
+                    <button v-if="!isPlayground && authRole === 'HUMAN'" @click="syncWebullNow" :disabled="syncing">{{ syncing ? t("กำลัง Sync…") : t("Sync Webull") }}</button>
+                    <button v-if="ownerAuthenticated" @click="closeWorkspaceDrawer(); logout(false)">{{ t("ออกจากระบบ") }}</button>
+                </div>
+            </aside>
+        </div>
+
+
+        <!-- dashboard-view:overview -->
+        <!-- dashboard-view:trade -->
+        <!-- dashboard-view:ai -->
+        <!-- dashboard-view:settings -->
+        <!-- dashboard-view:news -->
+        </div><!-- /owner-workspace -->
+
+        <footer class="privacy-links" :aria-label="t('ความเป็นส่วนตัวและคุกกี้')">
+            <a href="/privacy">{{ t("ความเป็นส่วนตัวและคุกกี้") }}</a>
+            <button type="button" @click="openBrowserPrivacy" data-testid="footer-privacy-settings">{{ t("จัดการคุกกี้") }}</button>
+        </footer>
+
+        <dialog ref="privacyDialog" class="privacy-dialog" aria-labelledby="privacy-dialog-title" data-testid="privacy-dialog">
+            <form @submit.prevent="saveBrowserPrivacy()">
+                <div class="privacy-dialog-header">
+                    <h2 id="privacy-dialog-title">{{ t("ความเป็นส่วนตัวและคุกกี้") }}</h2>
+                    <button type="button" class="privacy-close" @click="$refs.privacyDialog.close()" :aria-label="t('ปิด')">✕</button>
+                </div>
+                <p>{{ t("คุกกี้ที่จำเป็นช่วยยืนยันตัวตนและรักษาเซสชันเมื่อเข้าสู่ระบบ") }}</p>
+                <label class="privacy-option">
+                    <input type="checkbox" v-model="privacyRememberDraft" data-testid="remember-display">
+                    <span><strong>{{ t("จำค่าบนเบราว์เซอร์นี้") }}</strong>
+                        <span>{{ t(isPlayground ? "จำภาษาและธีมสำหรับครั้งถัดไป เมื่อปิด ค่าที่เลือกจะอยู่ในแท็บนี้" : "จำภาษา ธีม และสกุลเงินสำหรับครั้งถัดไป เมื่อปิด ค่าที่เลือกจะอยู่ในแท็บนี้") }}</span>
+                    </span>
+                </label>
+                <label v-if="!isPlayground" class="privacy-option">
+                    <input type="checkbox" v-model="privacyTradingViewDraft" data-testid="remember-tradingview">
+                    <span><strong>{{ t("จำการอนุญาต TradingView") }}</strong>
+                        <span>{{ t("ใช้ครั้งถัดไปที่คุณกดเปิดกราฟ บริการภายนอกอาจใช้คุกกี้ของผู้ให้บริการ") }}</span>
+                    </span>
+                </label>
+                <p v-if="privacySaveFailed" role="alert">{{ t("บันทึกตัวเลือกบนเบราว์เซอร์นี้ไม่สำเร็จ") }}</p>
+                <div class="privacy-actions">
+                    <button type="button" @click="saveBrowserPrivacy(true)" data-testid="privacy-essential">{{ t("ใช้เฉพาะที่จำเป็น") }}</button>
+                    <button type="submit" data-testid="privacy-save">{{ t("บันทึกตัวเลือก") }}</button>
+                </div>
+            </form>
+        </dialog>
+
+        <!-- Mobile Bottom Navigation (Safe-area padded, mirrors all 5 current tabs) -->
+        <nav data-testid="mobile-navigation" :aria-label="t('Mobile navigation')" class="kabuji-mobile-nav fixed bottom-0 inset-x-0 z-40 border-t backdrop-blur flex justify-around pb-[env(safe-area-inset-bottom)] md:hidden">
+            <button v-for="item in mainNavItems" :key="'mob-' + item.id"
+                type="button"
+                @click="selectMainTab(item.id)"
+                :aria-current="currentTab === item.id ? 'page' : null"
+                :data-testid="'mobile-nav-' + item.id"
+                class="flex-1 flex flex-col items-center justify-center py-1.5 px-1 text-[10px] leading-tight transition cursor-pointer relative min-w-0">
+                <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <use :href="'assets/ui-icons.svg#' + item.id"></use>
+                </svg>
+                <span class="truncate max-w-full">{{ t(item.mobileLabel) }}</span>
+                <span v-if="item.id === 'muse' && museContextReady && museConfig.trading_halted" class="w-1.5 h-1.5 rounded-full bg-rose-500 absolute top-1.5 right-3"></span>
+            </button>
+        </nav>
+
+        <!-- Accessible Responsive Hamburger Navigation Drawer -->
+        <dialog id="kabuji-nav-drawer"
+            ref="navDrawer"
+            aria-modal="true"
+            aria-labelledby="kabuji-nav-drawer-title"
+            @cancel.prevent="closeNavMenu()"
+            @close="onNativeDialogClose"
+            @click="onDrawerBackdropClick"
+            @keydown="onMenuKeydown">
+            <div class="kabuji-drawer-panel flex flex-col justify-between gap-4 shadow-2xl" @click.stop>
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between gap-3 pb-3 border-b kabuji-drawer-divider">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <img src="assets/kabuji-mascot.svg" alt="" fetchpriority="low" loading="lazy" decoding="async" class="w-9 h-9 object-contain shrink-0">
+                            <div class="min-w-0">
+                                <h2 id="kabuji-nav-drawer-title" class="text-sm font-bold truncate">{{ t("เมนูนำทาง") }}</h2>
+                                <p class="text-[11px] opacity-75 truncate">{{ ownerAuthenticated ? t("พอร์ตและเครื่องมือของคุณ") : t("เลือกฟีเจอร์เพื่อเข้าสู่ระบบ") }}</p>
+                            </div>
+                        </div>
+                        <button type="button"
+                            ref="menuCloseBtn"
+                            data-testid="drawer-close-btn"
+                            :aria-label="t('ปิดเมนู (Close menu)')"
+                            @click="closeNavMenu()"
+                            class="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-xl border kabuji-drawer-close inline-flex items-center justify-center text-base font-bold cursor-pointer transition">
+                            ✕
+                        </button>
+                    </div>
+
+                    <button type="button"
+                        data-testid="drawer-cmd-btn"
+                        @click="openCommandPalette()"
+                        :aria-label="t('เปิดคำสั่งด่วน (Ctrl+K)')"
+                        class="kabuji-drawer-item kabuji-drawer-cmd w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-between gap-2.5 cursor-pointer transition min-h-[44px]">
+                        <span class="flex items-center gap-2.5 min-w-0">
+                            <svg class="ui-icon shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#search"></use></svg>
+                            <span class="truncate">{{ t("ค้นหาคำสั่ง / หุ้น") }}</span>
+                        </span>
+                        <kbd class="kabuji-kbd shrink-0">Ctrl K</kbd>
+                    </button>
+
+                    <nav :aria-label="t('เมนูในลิ้นชัก (Drawer navigation)')" class="flex flex-col gap-1.5">
+                        <button v-for="item in mainNavItems" :key="'drawer-' + item.id"
+                            type="button"
+                            @click="selectMainTab(item.id, { fromMenu: true })"
+                            :aria-current="currentTab === item.id ? 'page' : null"
+                            :data-testid="'drawer-nav-' + item.id"
+                            class="kabuji-drawer-item w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2.5 cursor-pointer transition min-h-[44px]">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use :href="'assets/ui-icons.svg#' + item.id"></use></svg>
+                            <span class="flex-1 min-w-0">{{ t(item.fullLabel || item.label) }}</span>
+                            <span v-if="item.id === 'muse' && museContextReady && museConfig.trading_halted" class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+                        </button>
+                    </nav>
+                </div>
+
+                <div class="pt-3 border-t kabuji-drawer-divider text-[11px] opacity-75 flex items-center justify-between gap-2">
+                    <span>{{ t("ธีม:") }} {{ theme === 'light' ? t("สว่าง (Light)") : t("มืด (Dark)") }}</span>
+                    <span>{{ currencyMode }}</span>
+                </div>
+            </div>
+        </dialog>
+
+        <!-- Quick Command Palette (Ctrl+K / Cmd+K) -->
+        <dialog id="kabuji-command-palette"
+            ref="commandPaletteDialog"
+            aria-modal="true"
+            aria-labelledby="kabuji-cmd-title"
+            data-testid="command-palette"
+            @cancel.prevent="closeCommandPalette()"
+            @close="onCommandPaletteNativeClose"
+            @click="onCommandBackdropClick"
+            @keydown="onCommandPaletteKeydown">
+            <div class="kabuji-cmd-panel" @click.stop>
+                <div class="kabuji-cmd-header">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#search"></use></svg>
+                    <label id="kabuji-cmd-title" for="kabuji-cmd-input" class="sr-only">{{ t("ค้นหาคำสั่งหรือสัญลักษณ์หุ้น") }}</label>
+                    <input id="kabuji-cmd-input"
+                        ref="commandInput"
+                        type="text"
+                        v-model="commandQuery"
+                        :placeholder="t('พิมพ์คำสั่ง หรือชื่อหุ้น (เช่น NVDA, AAPL)...')"
+                        autocomplete="off"
+                        spellcheck="false"
+                        data-testid="command-palette-input"
+                        @keydown.down.prevent="moveCommandSelection(1)"
+                        @keydown.up.prevent="moveCommandSelection(-1)"
+                        @keydown.enter.prevent="executeSelectedCommand()">
+                    <button type="button" @click="closeCommandPalette()" :aria-label="t('ปิดคำสั่งด่วน')" class="kabuji-cmd-close">Esc</button>
+                </div>
+                <ul class="kabuji-cmd-list" role="listbox" :aria-label="t('รายการคำสั่งด่วน')">
+                    <li v-for="(cmd, idx) in filteredCommands" :key="cmd.id">
+                        <button type="button"
+                            role="option"
+                            :aria-selected="idx === commandActiveIndex ? 'true' : 'false'"
+                            :class="{ 'is-active': idx === commandActiveIndex }"
+                            :data-testid="'cmd-item-' + cmd.id"
+                            @mouseenter="commandActiveIndex = idx"
+                            @click="executeCommand(cmd)">
+                            <span class="kabuji-cmd-label">{{ cmd.label }}</span>
+                            <small class="kabuji-cmd-hint">{{ cmd.hint }}</small>
+                        </button>
+                    </li>
+                    <li v-if="!filteredCommands.length" class="kabuji-cmd-empty" role="status">
+                        {{ t("ไม่พบคำสั่งที่ตรงกัน") }}
+                    </li>
+                </ul>
+                <div class="kabuji-cmd-footer">
+                    <span>↑↓ {{ t("เลือก") }}</span>
+                    <span>Enter {{ t("ทำงาน") }}</span>
+                    <span>Esc {{ t("ปิด") }}</span>
+                </div>
+            </div>
+        </dialog>
+
+        <!-- Master Action Unlock Modal (ยืนยันสิทธิ์ทำรายการ 15 นาที) -->
+        <!-- ========================================================================================= -->
+        <div v-if="ownerAuthenticated && showLoginModal" v-cloak data-testid="action-unlock-modal" class="dashboard-login-overlay fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+                <button @click="showLoginModal = false" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg cursor-pointer">✕</button>
+
+                <div class="flex items-center gap-3 pb-4 mb-4 border-b border-slate-800">
+                    <div>
+                        <h3 class="text-sm font-bold text-white">{{ t("ยืนยันสิทธิ์ทำรายการ (Master Action Unlock)") }}</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">{{ t("Google session ดูพอร์ตได้ 12 ชั่วโมง · ทำรายการเปิดสิทธิ์ 15 นาทีต่อครั้ง") }}</p>
+                    </div>
+                </div>
+
+                <form @submit.prevent="submitActionUnlock" class="space-y-4">
+                    <div>
+                        <label for="action-master-key" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                            {{ t("กรอก Human Master Key:") }}
+                        </label>
+                        <div class="relative">
+                            <input id="action-master-key" ref="loginKeyInput" v-model="loginInputToken" autocomplete="current-password"
+                                   :type="showPassword ? 'text' : 'password'"
+                                   :placeholder="t('ป้อน Human Master Key เพื่อเปิดสิทธิ์ทำรายการ...')"
+                                   autofocus
+                                   class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 px-3 py-2.5 pr-10 rounded-lg text-sm text-white font-mono outline-none transition">
+                            <button type="button" @click="showPassword = !showPassword"
+                                    class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-200 text-xs cursor-pointer" :aria-label="t(showPassword ? 'Hide password' : 'Show password')" :aria-pressed="showPassword"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use :href="'assets/ui-icons.svg#' + (showPassword ? 'eye-off' : 'eye')"></use></svg></button>
+                        </div>
+                    </div>
+
+                    <!-- Helpful Guide Box -->
+                    <div class="bg-slate-950/70 p-3 rounded-lg border border-slate-800/80 text-xs space-y-1.5 text-slate-400">
+                        <div class="flex items-start gap-2">
+                            <span><strong>{{ t("Human Master Key:") }}</strong> {{ t("ใช้ยืนยันร่วมกับ Google owner session สำหรับส่งคำสั่งเทรด, Sync Webull, แก้ Config/Vault และบันทึกเงินทุน") }}</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span>{{ t("โทเคนทำรายการเก็บในหน่วยความจำชั่วคราวเท่านั้น (ไม่เก็บใน localStorage/sessionStorage) และล็อกกลับเป็น Read-Only ได้ตลอดเวลา") }}</span>
+                        </div>
+                    </div>
+
+                    <div v-if="loginError" data-testid="action-unlock-error" class="p-2.5 bg-rose-950/40 border border-rose-500/40 rounded-lg text-rose-300 text-xs text-center font-medium">
+                        {{ t(loginError) }}
+                    </div>
+
+                    <div class="flex items-center justify-end gap-3 pt-2">
+                        <button type="button" @click="showLoginModal = false" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg transition cursor-pointer">
+                            {{ t("ยกเลิก") }}
+                        </button>
+                        <button type="submit" data-testid="action-unlock-submit" :disabled="!loginInputToken || loginLoading"
+                                class="text-xs bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold px-5 py-2.5 rounded-lg transition shadow flex items-center gap-1.5 cursor-pointer">
+                            <span>{{ loginLoading ? t("กำลังตรวจสอบ...") : t("ปลดล็อกสิทธิ์ทำรายการ (15 นาที)") }}</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- New Sub-Portfolio Modal -->
+        <div v-if="ownerAuthenticated && showNewPortfolioModal" v-cloak class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+                <button @click="showNewPortfolioModal = false" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg cursor-pointer">✕</button>
+
+                <div class="flex items-center gap-3 pb-4 mb-4 border-b border-slate-800">
+                    <div>
+                        <h3 class="text-sm font-bold text-white">{{ t("สร้างพอร์ตย่อยใหม่ (NEW SUB-PORTFOLIO)") }}</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">{{ t("พอร์ตจำลองแยก Sub-Ledger อิสระ 100%") }}</p>
+                    </div>
+                </div>
+
+                <form @submit.prevent="submitCreatePortfolio" class="space-y-4 text-xs font-mono">
+                    <div>
+                        <label class="block font-semibold text-slate-300 mb-1">
+                            {{ t("ชื่อ Portfolio Slug (ภาษาอังกฤษ ตัวเลข หรือ _):") }}
+                        </label>
+                        <input v-model="newPortfolioForm.name" required :placeholder="t('e.g. swing_v1, tech_focus')"
+                               class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 px-3 py-2 rounded-lg text-white font-bold outline-none uppercase">
+                        <span class="text-[11px] text-slate-500 font-sans">{{ t("ความยาว 2-30 ตัวอักษร ไม่อนุญาตให้เว้นวรรค") }}</span>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold text-slate-300 mb-1">
+                            {{ t("งบเงินสดจำลองเริ่มต้น (Paper Cash USD):") }}
+                        </label>
+                        <div class="flex items-center gap-2 mb-2">
+                            <button type="button" v-for="amt in [5000, 10000, 25000, 50000]" :key="amt"
+                                    @click="newPortfolioForm.initial_cash_usd = amt"
+                                    :class="newPortfolioForm.initial_cash_usd === amt ? 'bg-sky-600 text-white font-bold' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'"
+                                    class="px-2.5 py-1 rounded transition cursor-pointer">
+                                ${{ amt.toLocaleString() }}
+                            </button>
+                        </div>
+                        <input type="number" step="100" v-model.number="newPortfolioForm.initial_cash_usd" required min="100" max="10000000"
+                               class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 px-3 py-2 rounded-lg text-white font-bold outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-300 mb-1">{{ t("Max Positions:") }}</label>
+                            <input type="number" v-model.number="newPortfolioForm.max_positions" required min="1" max="50"
+                                   class="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white font-bold outline-none">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-300 mb-1">{{ t("Max Order USD:") }}</label>
+                            <input type="number" step="50" v-model.number="newPortfolioForm.max_order_usd" required min="10"
+                                   class="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white font-bold outline-none">
+                        </div>
+                    </div>
+
+                    <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-800 font-sans">
+                        <button type="button" @click="showNewPortfolioModal = false" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">
+                            {{ t("ยกเลิก") }}
+                        </button>
+                        <button type="submit" :disabled="creatingPortfolio" class="px-5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+                            <span v-if="creatingPortfolio">{{ t("กำลังสร้าง...") }}</span>
+                            <span v-else>{{ t("ยืนยันสร้างพอร์ต") }}</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Personal Alpha Autonomous Research Journal & Portfolio News Components -->
+    <script defer src="components/research_journal_panel.js"></script>
+    <script defer src="components/portfolio_news_panel.js"></script>
+
+    <script defer src="workspaces/account.js"></script>
+    <script defer src="workspaces/activity.js"></script>
+    <script defer src="workspaces/trade.js"></script>
+    <script defer src="workspaces/ai.js"></script>
+    <script defer src="workspaces/news.js"></script>
+    <script defer src="workspaces/session.js"></script>
+    <script defer src="workspaces/app.js"></script>
+</body>
+</html>

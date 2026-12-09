@@ -1,0 +1,4 @@
+# Install in the portfolio news worker virtual environment.
+google-genai>=2.34,<3
+httpx>=0.28,<1
+mcp>=1.28,<2

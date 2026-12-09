@@ -1,0 +1,68 @@
+<!-- ==================== TAB 5: PORTFOLIO NEWS & RESEARCH JOURNAL ==================== -->
+<div v-show="currentTab === 'journal'" class="space-y-6 my-6">
+    <!-- Sub-view Switcher: Primary Portfolio News vs Secondary Agent Research Journal -->
+    <div v-if="!isPlayground" class="pn-panel-subnav" role="navigation" :aria-label="t('มุมมองข่าวหุ้นในพอร์ตและประวัติการทำงานของ agent')">
+        <div class="pn-subnav-tabs">
+            <button type="button"
+                class="pn-subnav-btn"
+                data-testid="open-portfolio-news-btn"
+                :aria-pressed="journalSubView === 'news' ? 'true' : 'false'"
+                @click="openNewsTab">
+                {{ t("ข่าวหุ้นในพอร์ต") }}
+            </button>
+            <button type="button"
+                class="pn-subnav-btn"
+                data-testid="open-agent-journal-btn"
+                :aria-pressed="journalSubView === 'agent_journal' ? 'true' : 'false'"
+                @click="openAgentJournalSubView">
+                {{ t("ประวัติการทำงานของ agent") }}
+            </button>
+        </div>
+        <button v-if="journalSubView === 'agent_journal'"
+            type="button"
+            class="pn-subnav-btn"
+            data-testid="back-to-portfolio-news-btn"
+            @click="openNewsTab">
+            {{ t("← กลับไปข่าวหุ้นในพอร์ต") }}
+        </button>
+    </div>
+
+    <!-- Primary View: Portfolio News V1 -->
+    <div v-if="!isPlayground" v-show="journalSubView === 'news'">
+        <div id="portfolio-news-container"></div>
+    </div>
+
+    <!-- Secondary View: Existing Autonomous Agent Research Journal -->
+    <div v-show="journalSubView === 'agent_journal'" class="space-y-6">
+        <!-- Unauthenticated Banner -->
+        <div v-if="authRole === 'PUBLIC'" class="bg-indigo-950/60 border border-indigo-500/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs shadow-lg">
+            <div class="flex items-center gap-3">
+                <div>
+                    <div class="text-white font-bold">{{ t("Research Journal Desk (Autonomous Personal Alpha)") }}</div>
+                    <div class="text-indigo-200/80 mt-0.5">{{ t("กรุณาเข้าสู่ระบบด้วย Google ของเจ้าของเพื่อเข้าถึงบันทึกการวิจัยและการตัดสินใจอัตโนมัติ") }}</div>
+                </div>
+            </div>
+            <button @click="openLoginModal" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-4 py-2 rounded-xl transition shadow cursor-pointer">
+                {{ t("เข้าสู่ระบบเพื่อดู Journal") }}
+            </button>
+        </div>
+
+        <!-- Portfolio Selector Header for Research Journal -->
+        <div class="flex flex-wrap items-center justify-between bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-sm gap-4">
+            <div v-if="workspaceMode !== 'account'" class="flex items-center gap-3 flex-wrap">
+                <label class="portfolio-control">{{ t('พอร์ตของ Journal') }}
+                    <select :value="selectedMusePortfolio" @change="selectMusePortfolio($event.target.value)" :aria-label="t('พอร์ตของ Journal')" data-testid="journal-portfolio-selector"><option v-for="pf in musePortfoliosList" :key="pf.name" :value="pf.name">{{ t(pf.label || pf.name) }}</option></select>
+                </label>
+            </div>
+            <div class="text-xs text-slate-400 font-mono flex items-center gap-2">
+                <span>{{ t("Active Journal Scope:") }}</span>
+                <span class="text-purple-300 font-bold px-2 py-0.5 rounded bg-purple-950/50 border border-purple-800/50">
+                    {{ (selectedMusePortfolio || 'main').toUpperCase() }}
+                </span>
+            </div>
+        </div>
+
+        <!-- Host container for ResearchJournalPanel -->
+        <div id="research-journal-container"></div>
+    </div>
+</div>

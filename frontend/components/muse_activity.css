@@ -1,0 +1,377 @@
+/* ==========================================================================
+   Muse Activity Panel - AI Trading Terminal Styles
+   File: frontend/components/muse_activity.css
+   ========================================================================== */
+
+:root {
+  --muse-bg-surface: #0f172a;
+  --muse-bg-card: #1e293b;
+  --muse-bg-card-hover: #334155;
+  --muse-border-subtle: #334155;
+  --muse-border-focus: #38bdf8;
+  
+  --muse-text-primary: #f8fafc;
+  --muse-text-secondary: #94a3b8;
+  --muse-text-muted: #64748b;
+
+  --muse-status-completed-bg: rgba(16, 185, 129, 0.15);
+  --muse-status-completed-border: rgba(16, 185, 129, 0.35);
+  --muse-status-completed-text: #34d399;
+
+  --muse-status-running-bg: rgba(56, 189, 248, 0.15);
+  --muse-status-running-border: rgba(56, 189, 248, 0.35);
+  --muse-status-running-text: #38bdf8;
+  --muse-status-running-glow: rgba(56, 189, 248, 0.5);
+
+  --muse-status-failed-bg: rgba(239, 68, 68, 0.15);
+  --muse-status-failed-border: rgba(239, 68, 68, 0.35);
+  --muse-status-failed-text: #f87171;
+
+  --muse-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  --muse-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+/* Base Panel Container */
+.muse-activity-panel {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--muse-bg-surface);
+  color: var(--muse-text-primary);
+  border: 1px solid var(--muse-border-subtle);
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5);
+  font-family: var(--muse-font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Panel Header */
+.muse-activity-panel .panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--muse-border-subtle);
+}
+
+.muse-activity-panel .header-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.muse-activity-panel .panel-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muse-text-primary);
+}
+
+/* Live Status Indicator (Blinking Radar/Signal Dot) */
+.muse-activity-panel .live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muse-text-secondary);
+}
+
+.muse-activity-panel .live-indicator::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #10b981;
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  animation: musePulse 2s infinite ease-in-out;
+}
+
+/* Refresh Button */
+.muse-activity-panel .refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background-color: var(--muse-bg-card);
+  border: 1px solid var(--muse-border-subtle);
+  border-radius: 6px;
+  color: var(--muse-text-primary);
+  font-family: var(--muse-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.muse-activity-panel .refresh-btn:hover {
+  background-color: var(--muse-bg-card-hover);
+  border-color: var(--muse-border-focus);
+}
+
+.muse-activity-panel .refresh-btn:active {
+  transform: scale(0.98);
+}
+
+.muse-activity-panel .refresh-btn:focus-visible {
+  outline: 2px solid var(--muse-border-focus);
+  outline-offset: 1px;
+}
+
+/* Data Table Container */
+.muse-table-container {
+  overflow-x: auto;
+  border: 1px solid var(--muse-border-subtle);
+  border-radius: 6px;
+  background-color: var(--muse-bg-card);
+}
+
+.muse-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.muse-table th {
+  padding: 12px 16px;
+  background-color: rgba(15, 23, 42, 0.75);
+  color: var(--muse-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--muse-border-subtle);
+  white-space: nowrap;
+}
+
+.muse-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--muse-border-subtle);
+  color: var(--muse-text-primary);
+  vertical-align: middle;
+}
+
+.muse-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.muse-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.muse-table tbody tr:hover {
+  background-color: var(--muse-bg-card-hover);
+}
+
+/* Column Specific Styles */
+.muse-table .cell-run-id {
+  font-family: var(--muse-font-mono);
+  color: #38bdf8;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.muse-table .cell-timestamp {
+  font-family: var(--muse-font-mono);
+  color: var(--muse-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.muse-table .cell-actions {
+  font-family: var(--muse-font-mono);
+  font-weight: 600;
+  text-align: right;
+  padding-right: 24px;
+}
+
+.muse-table .cell-summary {
+  max-width: 320px;
+  color: var(--muse-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Status Badges */
+.muse-status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  border: 1px solid transparent;
+}
+
+.badge-completed {
+  background-color: var(--muse-status-completed-bg);
+  color: var(--muse-status-completed-text);
+  border-color: var(--muse-status-completed-border);
+}
+
+.badge-running {
+  background-color: var(--muse-status-running-bg);
+  color: var(--muse-status-running-text);
+  border-color: var(--muse-status-running-border);
+  position: relative;
+  animation: museBadgePulse 1.8s infinite ease-in-out;
+}
+
+.badge-failed {
+  background-color: var(--muse-status-failed-bg);
+  color: var(--muse-status-failed-text);
+  border-color: var(--muse-status-failed-border);
+}
+
+/* Empty State */
+.muse-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  text-align: center;
+  background-color: var(--muse-bg-card);
+  border: 1px dashed var(--muse-border-subtle);
+  border-radius: 6px;
+  color: var(--muse-text-secondary);
+  gap: 8px;
+}
+
+.muse-empty-state .empty-icon {
+  width: 36px;
+  height: 36px;
+  color: var(--muse-text-muted);
+}
+
+.muse-empty-state .empty-title {
+  color: var(--muse-text-primary);
+  font-weight: 600;
+}
+
+/* Loading State (Spinner + Skeleton) */
+.muse-loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  background-color: var(--muse-bg-card);
+  border-radius: 6px;
+  gap: 16px;
+  color: var(--muse-text-secondary);
+}
+
+.muse-loading-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(56, 189, 248, 0.15);
+  border-top-color: var(--muse-border-focus);
+  border-radius: 50%;
+  animation: museSpin 0.8s linear infinite;
+}
+
+.muse-skeleton-row {
+  width: 100%;
+  height: 38px;
+  background: linear-gradient(
+    90deg,
+    rgba(30, 41, 59, 0.6) 25%,
+    rgba(51, 65, 85, 0.6) 50%,
+    rgba(30, 41, 59, 0.6) 75%
+  );
+  background-size: 200% 100%;
+  border-radius: 4px;
+  animation: museShimmer 1.5s infinite linear;
+}
+
+/* Error State */
+.muse-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  background-color: rgba(239, 68, 68, 0.08);
+  border: 1px solid var(--muse-status-failed-border);
+  border-radius: 6px;
+  color: var(--muse-text-primary);
+  text-align: center;
+}
+
+.muse-error-state .error-message {
+  font-size: 13px;
+  color: var(--muse-status-failed-text);
+  margin: 0;
+}
+
+.muse-error-state .retry-btn {
+  padding: 6px 16px;
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-radius: 4px;
+  font-family: var(--muse-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.muse-error-state .retry-btn:hover {
+  background-color: rgba(239, 68, 68, 0.3);
+  color: #fee2e2;
+  border-color: #f87171;
+}
+
+/* Keyframe Animations */
+@keyframes museSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes musePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes museBadgePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 var(--muse-status-running-glow);
+  }
+  50% {
+    box-shadow: 0 0 8px 1px var(--muse-status-running-glow);
+  }
+}
+
+@keyframes museShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}

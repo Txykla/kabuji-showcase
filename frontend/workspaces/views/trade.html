@@ -1,0 +1,490 @@
+<!-- ==================== TAB 2: TRADE DESK ==================== -->
+<div v-show="currentTab === 'trade'" class="space-y-6">
+<section id="tvChartSection" class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-4 border-b border-slate-800">
+        <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-semibold text-slate-200">{{ t("กราฟ TradingView") }}</h2>
+            <span class="tv-current-symbol" data-testid="tv-current-symbol">{{ tvSymbol }}</span>
+        </div>
+
+        <form class="tv-picker" @submit.prevent="submitTvSearch" @focusout="blurTvSymbolPicker">
+            <div class="tv-picker-control">
+                <label class="sr-only" for="tv-symbol-query">{{ t('ค้นหาหุ้นหรือคริปโต') }}</label>
+                <svg class="ui-icon tv-picker-search-icon" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#search"></use></svg>
+                <input id="tv-symbol-query" ref="tvSymbolInput" type="text" role="combobox"
+                    :value="tvSearchQuery" :placeholder="t('เลือกหุ้นหรือค้นหา ticker')"
+                    autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32"
+                    aria-autocomplete="list" aria-controls="tv-symbol-options" :aria-expanded="showSearchResults"
+                    :aria-activedescendant="showSearchResults && tvFocusedSymbol ? 'tv-option-' + tvFocusedSymbol : undefined"
+                    @click="openTvSymbolPicker" @focus="openTvSymbolPicker" @input="updateTvSearch"
+                    @keydown.down.prevent="moveTvSymbolFocus(1)" @keydown.up.prevent="moveTvSymbolFocus(-1)"
+                    @keydown.esc.prevent.stop="closeTvSymbolPicker">
+                <button type="button" tabindex="-1" class="tv-picker-toggle"
+                    :aria-label="t('เปิดหรือปิดรายการสัญลักษณ์')" aria-controls="tv-symbol-options"
+                    :aria-expanded="showSearchResults" @click="toggleTvSymbolPicker">
+                    <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#chevron-right"></use></svg>
+                </button>
+            </div>
+            <div v-show="showSearchResults" class="tv-picker-panel">
+                <div id="tv-symbol-options" role="listbox" :aria-label="t('สัญลักษณ์สำหรับแสดงกราฟ')">
+                    <div v-for="group in tvSymbolGroups" v-show="group.options.length" :key="group.key"
+                        role="group" :aria-label="t(group.label || 'สัญลักษณ์ที่พิมพ์')">
+                        <div v-if="group.label" class="tv-picker-group" aria-hidden="true">{{ t(group.label) }}</div>
+                        <button v-for="item in group.options" :key="item.symbol" :id="'tv-option-' + item.symbol"
+                            type="button" role="option" tabindex="-1" class="tv-picker-option"
+                            :aria-selected="tvFocusedSymbol === item.symbol" :aria-current="tvSymbol === item.symbol"
+                            @mousedown.prevent @click="selectSymbolForChart(item.symbol)">
+                            <strong>{{ item.custom ? t('เปิดกราฟ {0}', item.symbol) : item.symbol }}</strong>
+                            <small v-if="item.detail">{{ item.detail }}</small>
+                        </button>
+                    </div>
+                </div>
+                <p v-if="!tvSymbolOptions.length" class="tv-picker-empty" role="status">{{ t(tvSearchTerm ? 'ไม่พบสัญลักษณ์ที่ตรงกัน' : 'ยังไม่มีหุ้นในพอร์ตให้เลือก') }}</p>
+            </div>
+        </form>
+    </div>
+
+    <div v-if="tvChartOpen" class="flex flex-wrap items-center gap-3 mb-3">
+        <!-- Timeframe & Chart Style Toggles -->
+        <div class="flex flex-wrap items-center gap-2 text-xs max-w-full">
+            <!-- Style (Candles vs Heikin Ashi) -->
+            <div class="bg-slate-950 p-0.5 rounded-lg border border-slate-800 flex flex-wrap max-w-full">
+                <button @click="setTvStyle('1')"
+                    :class="tvStyle === '1' ? 'bg-indigo-600 text-white font-semibold shadow' : 'text-slate-400 hover:text-slate-200'"
+                    class="px-2.5 py-1 rounded transition text-xs flex items-center gap-1 cursor-pointer"
+                    :title="t('กราฟแท่งเทียนมาตรฐาน (Regular Candles)')">
+                    <span>{{ t("แท่งเทียน") }}</span>
+                </button>
+                <button @click="setTvStyle('8')"
+                    :class="tvStyle === '8' ? 'bg-indigo-600 text-white font-semibold shadow' : 'text-slate-400 hover:text-slate-200'"
+                    class="px-2.5 py-1 rounded transition text-xs flex items-center gap-1 cursor-pointer"
+                    :title="t('กราฟ Heikin Ashi (ลด Noise ดู Trend ชัดเจน)')">
+                    <span>Heikin Ashi</span>
+                </button>
+                <button @click="setTvStyle('2')"
+                    :class="tvStyle === '2' ? 'bg-indigo-600 text-white font-semibold shadow' : 'text-slate-400 hover:text-slate-200'"
+                    class="px-2.5 py-1 rounded transition text-xs flex items-center gap-1 cursor-pointer"
+                    :title="t('กราฟเส้น (Line)')">
+                    <span>{{ t("Line") }}</span>
+                </button>
+            </div>
+
+            <!-- Timeframe Buttons -->
+            <div class="bg-slate-950 p-0.5 rounded-lg border border-slate-800 flex flex-wrap max-w-full font-mono">
+                <button v-for="tf in [
+                    { label: '1m', val: '1' },
+                    { label: '5m', val: '5' },
+                    { label: '15m', val: '15' },
+                    { label: '1h', val: '60' },
+                    { label: '4h', val: '240' },
+                    { label: '1D', val: 'D' },
+                    { label: '1W', val: 'W' }
+                ]" :key="tf.val"
+                    @click="setTvInterval(tf.val)"
+                    :class="tvInterval === tf.val ? 'bg-sky-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
+                    class="px-2 py-1 rounded transition text-xs cursor-pointer">
+                    {{ tf.label }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="chart-privacy" :class="{ 'chart-privacy-open': tvChartOpen }">
+        <p v-if="!tvChartOpen">{{ t("เมื่อเปิดกราฟ เบราว์เซอร์จะเชื่อมต่อ TradingView เพื่อแสดงหุ้นที่เลือก บริการอาจใช้คุกกี้ของผู้ให้บริการ") }}</p>
+        <div class="privacy-actions">
+            <button type="button" @click="tvChartOpen = !tvChartOpen" :aria-expanded="tvChartOpen"
+                data-testid="toggle-tradingview">
+                {{ t(tvChartOpen ? "ปิดกราฟ TradingView" : browserTradingViewAllowed ? "เปิดกราฟ TradingView" : "อนุญาตครั้งนี้และเปิดกราฟ") }}
+            </button>
+            <button type="button" @click="openBrowserPrivacy">{{ t("จัดการคุกกี้") }}</button>
+        </div>
+    </div>
+    <iframe v-if="currentTab === 'trade' && tvChartOpen"
+        id="tvChartFrame" data-testid="tradingview-frame" :key="tradingViewUrl" :src="tradingViewUrl"
+        :title="t('กราฟ TradingView')"
+        referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin" allowfullscreen
+        class="tradingview-frame"></iframe>
+</section>
+
+
+<!-- Private Execution Desk (ซ่อนใน Public Mode) -->
+<section id="batchDeskSection" v-if="!isReadOnly" class="kabuji-deferred-section bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6 shadow-sm">
+    <!-- Header & Mode Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-800">
+        <div>
+            <div class="flex items-center gap-2">
+                <h2 class="text-sm font-semibold text-sky-400">{{ t("BATCH ORDER EXECUTION DESK (PRIVATE API)") }}</h2>
+                <span class="text-[10px] bg-sky-500/10 text-sky-400 border border-sky-500/20 px-2 py-0.5 rounded-full font-mono font-bold">
+                    {{ batchList.length }} {{ t("Orders in Queue") }}
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">{{ t("ส่งคำสั่งซื้อขายแบบกลุ่มผ่าน Webull Private OpenAPI พร้อมระบบความปลอดภัย Type-to-Confirm") }}</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 max-w-full">
+            <!-- Dry-Run vs Live Switch -->
+            <div class="bg-slate-950 p-1 rounded-lg border border-slate-800 flex flex-wrap max-w-full text-xs">
+                <button @click="isDryRun = true"
+                    :class="isDryRun ? 'bg-amber-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
+                    class="px-2.5 py-1.5 rounded transition flex items-center gap-1 cursor-pointer"
+                    :title="t('โหมดจำลอง (Dry-Run): ปลอดภัย 100% ไม่ส่งคำสั่งจริง ไม่ตัดเงิน')">
+                    <span>{{ t("DRY-RUN (ทดสอบ)") }}</span>
+                </button>
+                <button @click="isDryRun = false"
+                    :class="!isDryRun ? 'bg-rose-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
+                    class="px-2.5 py-1.5 rounded transition flex items-center gap-1 cursor-pointer"
+                    :title="t('โหมดส่งตลาดจริง: ส่งคำสั่งไปยัง Webull OpenAPI')">
+                    <span>{{ t("LIVE (ตลาดจริง)") }}</span>
+                </button>
+            </div>
+
+            <!-- 3 Mode Selection Tabs -->
+            <div class="bg-slate-950 p-1 rounded-lg border border-slate-800 flex flex-wrap max-w-full text-xs">
+                <button @click="setBatchMode('custom')"
+                    :class="batchMode === 'custom' ? 'bg-sky-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
+                    class="px-3 py-1.5 rounded transition flex items-center gap-1.5 cursor-pointer">
+                    <span>{{ t("แบบรายหุ้น (ซื้อ/ขาย)") }}</span>
+                </button>
+                <button @click="setBatchMode('theme')"
+                    :class="batchMode === 'theme' ? 'bg-rose-700 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
+                    class="px-3 py-1.5 rounded transition flex items-center gap-1.5 cursor-pointer">
+                    <span>{{ t("ตาม Theme (ขาย)") }}</span>
+                </button>
+                <button @click="setBatchMode('liquidate')"
+                    :class="batchMode === 'liquidate' ? 'bg-rose-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
+                    class="px-3 py-1.5 rounded transition flex items-center gap-1.5 cursor-pointer">
+                    <span>{{ t("ขายหมด (ล้างพอร์ต)") }}</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dry-run Banner Info -->
+    <div v-if="isDryRun" class="mb-3 px-3 py-2 bg-amber-950/20 border border-amber-500/30 rounded-lg flex items-center justify-between text-xs text-amber-300">
+        <div class="flex items-center gap-2">
+            <span><strong>{{ t("โหมดจำลองคำสั่ง (DRY-RUN):") }}</strong> {{ t("สามารถทดสอบตั้งคำสั่งตามธีม ล้างพอร์ต และพิมพ์ \"ok\" ได้อย่างปลอดภัย 100% ระบบจะจำลองผลลัพธ์โดยไม่ตัดเงินหรือขายหุ้นในพอร์ตจริง") }}</span>
+        </div>
+        <span class="text-[10px] font-mono bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded border border-amber-500/40 font-bold">{{ t("SAFE SIMULATION") }}</span>
+    </div>
+
+    <!-- Mode 2: By Theme Options Bar -->
+    <div v-if="batchMode === 'theme'" class="mb-4 p-3 bg-slate-950/80 rounded-lg border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-2">
+                <span class="text-slate-400 font-medium">{{ t("เลือกธีม:") }}</span>
+                <select v-model="selectedThemeToTrade" @change="generateThemeOrders"
+                    class="bg-slate-900 border border-slate-700 text-white px-3 py-1.5 rounded font-medium outline-none focus:border-rose-500">
+                    <option v-for="t in themePerformanceList" :key="t.theme" :value="t.theme">
+                        {{ t.theme }} ({{ t.stock_count }} {{ t("หุ้น ·") }} {{ money(t.market_value_usd, 'USD') }})
+                    </option>
+                </select>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <span class="text-rose-400 font-medium">{{ t("คำสั่งขาย (SELL ONLY):") }}</span>
+                <select v-model="themeTradeAction" @change="generateThemeOrders"
+                    class="bg-slate-900 border border-rose-800/80 text-white px-3 py-1.5 rounded font-medium outline-none focus:border-rose-500">
+                    <option value="SELL_ALL">{{ t("ขายทิ้งทั้งหมด 100% ในธีมนี้") }}</option>
+                    <option value="SELL_HALF">{{ t("ขายทำกำไร/ลดเสี่ยง 50% ของแต่ละตัว") }}</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <span class="text-[11px] text-rose-400/90 bg-rose-950/40 border border-rose-900/50 px-2.5 py-1 rounded font-mono">{{ t("โหมดขายเท่านั้น หุ้นถูกล็อกตามพอร์ตจริง") }}</span>
+            <button @click="generateThemeOrders" type="button"
+                class="bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 px-3 py-1.5 rounded transition font-medium cursor-pointer">
+                {{ t("โหลดหุ้นในธีมเข้าคิวใหม่") }}
+            </button>
+        </div>
+    </div>
+
+    <!-- Mode 3: Liquidate Warning & Config Bar -->
+    <div v-if="batchMode === 'liquidate'" class="mb-4 p-3 bg-rose-950/20 rounded-lg border border-rose-900/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2">
+            <span class="text-rose-400 font-bold text-sm">{{ t("โหมดล้างพอร์ต:") }}</span>
+            <span class="text-rose-300/80">{{ t("ระบบจะสร้างคำสั่งขาย 100% สำหรับทุกสินทรัพย์ที่มีในพอร์ต (") }}{{ holdings.length }} {{ t("รายการ) — ล็อกสัญลักษณ์ตามพอร์ตจริง") }}</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5">
+                <span class="text-slate-400">{{ t("ประเภทคำสั่ง:") }}</span>
+                <select v-model="liquidateOrderType" @change="generateLiquidateOrders"
+                    class="bg-slate-900 border border-rose-800/60 text-white px-2.5 py-1 rounded font-medium">
+                    <option value="LIMIT">{{ t("LIMIT (ราคา Last Price ล่าสุด)") }}</option>
+                    <option value="MARKET">{{ t("MARKET (ราคาตลาดทันที)") }}</option>
+                </select>
+            </div>
+
+            <button @click="generateLiquidateOrders" type="button"
+                class="bg-rose-900/40 hover:bg-rose-800/60 text-rose-300 border border-rose-700 px-3 py-1 rounded transition font-semibold cursor-pointer">
+                {{ t("รีโหลดหุ้นทั้งหมดเข้าคิวขาย") }}
+            </button>
+        </div>
+    </div>
+
+    <!-- Orders Table -->
+    <div class="kabuji-table-scroll overflow-x-auto max-h-[380px] overflow-y-auto rounded-lg border border-slate-800">
+        <table class="w-full text-left text-sm">
+            <thead class="text-xs text-slate-400 bg-slate-950/80 sticky top-0 border-b border-slate-800 z-10">
+                <tr>
+                    <th class="py-2.5 px-3">#</th>
+                    <th class="py-2.5 px-3">{{ t("SYMBOL") }}</th>
+                    <th class="py-2.5 px-3">{{ t("SIDE") }}</th>
+                    <th class="py-2.5 px-3">{{ t("TYPE") }}</th>
+                    <th class="py-2.5 px-3">{{ t("PRICE") }}</th>
+                    <th class="py-2.5 px-3">{{ t("QUANTITY") }}</th>
+                    <th class="py-2.5 px-3">{{ t("EST. TOTAL") }}</th>
+                    <th class="py-2.5 px-3 text-center">{{ t("ACTION") }}</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/60">
+                <tr v-for="(item, idx) in batchList" :key="idx" class="hover:bg-slate-800/40 transition">
+                    <td class="py-2.5 px-3 text-xs text-slate-500 font-mono">{{ idx + 1 }}</td>
+
+                    <!-- SYMBOL Column -->
+                    <td class="py-2.5 px-3">
+                        <!-- 1) Theme or Liquidate: Strictly locked read-only badge -->
+                        <div v-if="batchMode !== 'custom'" class="flex items-center gap-1.5">
+                            <span class="bg-slate-950 border border-slate-700/80 px-2 py-1 rounded font-bold text-xs text-white font-mono flex items-center gap-1.5">
+                                <span>{{ item.symbol }}</span>
+                            </span>
+                            <span v-if="item.theme" class="text-[10px] text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded truncate max-w-[90px]">{{ item.theme }}</span>
+                        </div>
+
+                        <!-- 2) Custom Mode - SELL: Dropdown locked strictly to existing holdings -->
+                        <div v-else-if="item.side === 'SELL'" class="flex flex-col gap-0.5">
+                            <div class="flex items-center gap-1.5">
+                                <select v-model="item.symbol" @change="onCustomSellStockSelected(item)"
+                                    class="bg-slate-950 border border-rose-600/80 focus:border-rose-400 px-2 py-1 rounded w-36 font-bold text-xs text-rose-300 outline-none">
+                                    <option value="" disabled>{{ t("-- เลือกหุ้นที่จะขาย --") }}</option>
+                                    <option v-for="h in holdings" :key="h.symbol" :value="h.symbol">
+                                        {{ h.symbol }} {{ t("(มี") }} {{ formatNum(h.quantity) }})
+                                    </option>
+                                </select>
+                            </div>
+                            <div v-if="item.maxQty" class="text-[10px] text-slate-400 font-mono flex items-center gap-1.5">
+                                <span>{{ t("มี:") }} {{ formatNum(item.maxQty) }} {{ t("หุ้น") }}</span>
+                                <button type="button" @click="item.qty = item.maxQty" class="text-rose-400 hover:text-rose-300 font-bold underline cursor-pointer text-[10px]">100%</button>
+                            </div>
+                        </div>
+
+                        <!-- 3) Custom Mode - BUY: Freeform typing with Auto-Price Search -->
+                        <div v-else class="flex flex-col gap-0.5">
+                            <div class="flex items-center gap-1">
+                                <input v-model="item.symbol"
+                                    @blur="fetchPriceForOrder(item)"
+                                    @keyup.enter="fetchPriceForOrder(item)"
+                                    :placeholder="t('เช่น NVDA')"
+                                    class="bg-slate-950 border border-emerald-600/80 focus:border-emerald-400 px-2 py-1 rounded w-24 uppercase font-bold text-xs text-white outline-none">
+                                <button @click="fetchPriceForOrder(item)" type="button"
+                                    :disabled="item.searchingPrice"
+                                    class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-sky-400 rounded text-[11px] border border-slate-700 transition flex items-center gap-1 cursor-pointer"
+                                    :title="t('ค้นหาราคาตลาดล่าสุด')" :aria-label="t('ค้นหาราคาตลาดล่าสุด')" :aria-busy="item.searchingPrice"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#search"></use></svg></button>
+                            </div>
+                            <div v-if="item.priceMsg" :class="item.priceError ? 'text-rose-400' : 'text-emerald-400'" class="text-[10px] font-mono leading-none">
+                                {{ item.priceMsg }}
+                            </div>
+                        </div>
+                    </td>
+
+                    <!-- SIDE Column -->
+                    <td class="py-2.5 px-3">
+                        <!-- In Theme and Liquidate: Strictly SELL ONLY -->
+                        <div v-if="batchMode !== 'custom'">
+                            <span class="px-2.5 py-1 rounded text-[11px] font-mono font-bold bg-rose-600/20 text-rose-400 border border-rose-500/30">
+                                {{ t("SELL ONLY") }}
+                            </span>
+                        </div>
+
+                        <!-- In Custom Mode: Toggle BUY / SELL -->
+                        <div v-else class="inline-flex rounded bg-slate-950 p-0.5 border border-slate-800">
+                            <button type="button" @click="setCustomItemSide(item, 'BUY')"
+                                :class="item.side === 'BUY' ? 'bg-emerald-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
+                                class="px-2 py-0.5 rounded text-[11px] font-mono transition cursor-pointer">
+                                {{ t("BUY") }}
+                            </button>
+                            <button type="button" @click="setCustomItemSide(item, 'SELL')"
+                                :class="item.side === 'SELL' ? 'bg-rose-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
+                                class="px-2 py-0.5 rounded text-[11px] font-mono transition cursor-pointer">
+                                {{ t("SELL") }}
+                            </button>
+                        </div>
+                    </td>
+
+                    <!-- TYPE Column -->
+                    <td class="py-2.5 px-3">
+                        <select v-model="item.order_type" class="bg-slate-950 border border-slate-700/80 px-2 py-1 rounded text-xs text-slate-300 outline-none">
+                            <option value="LIMIT">{{ t("LIMIT") }}</option>
+                            <option value="MARKET">{{ t("MARKET") }}</option>
+                        </select>
+                    </td>
+
+                    <!-- PRICE Column -->
+                    <td class="py-2.5 px-3">
+                        <div class="flex items-center gap-1">
+                            <span class="text-xs text-slate-500">$</span>
+                            <input v-model.number="item.price" type="number" step="0.01"
+                                :disabled="item.order_type === t('MARKET')"
+                                class="bg-slate-950 border border-slate-700/80 focus:border-sky-500 px-2 py-1 rounded w-24 text-xs font-mono text-white outline-none disabled:opacity-40">
+                        </div>
+                    </td>
+
+                    <!-- QUANTITY Column -->
+                    <td class="py-2.5 px-3">
+                        <input v-model.number="item.qty" type="number" step="0.001"
+                            class="bg-slate-950 border border-slate-700/80 focus:border-sky-500 px-2 py-1 rounded w-24 text-xs font-mono text-white outline-none">
+                        <div v-if="item.side === 'SELL' && item.maxQty && item.qty > item.maxQty" class="text-[10px] text-rose-400 font-mono mt-0.5">
+                            {{ t("เกินยอดที่มี (") }}{{ formatNum(item.maxQty) }})
+                        </div>
+                    </td>
+
+                    <!-- EST. TOTAL Column -->
+                    <td class="py-2.5 px-3 text-xs font-mono text-slate-300">
+                        ${{ formatNum(Number(item.price || 0) * Number(item.qty || 0)) }}
+                    </td>
+
+                    <!-- ACTION Column -->
+                    <td class="py-2.5 px-3 text-center">
+                        <button @click="removeBatchRow(idx)" type="button" class="text-rose-400 hover:text-rose-300 text-xs font-medium px-2 py-1 hover:bg-rose-500/10 rounded transition cursor-pointer">
+                            {{ t("✕ ลบ") }}
+                        </button>
+                    </td>
+                </tr>
+                <tr v-if="batchList.length === 0">
+                    <td colspan="8" class="text-center py-6 text-xs text-slate-500">
+                        {{ t("ไม่มีรายการคำสั่งในคิว กดปุ่มด้านล่างเพื่อเพิ่มคำสั่ง") }}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Footer: Summary & Actions -->
+    <div class="flex flex-wrap items-center justify-between gap-4 mt-4 pt-4 border-t border-slate-800">
+        <div class="flex items-center gap-3">
+            <button v-if="batchMode === 'custom'" @click="addBatchRow" type="button"
+                class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-3 py-1.5 rounded transition flex items-center gap-1 cursor-pointer">
+                <span>+</span>
+                <span>{{ t("เพิ่มแถวหุ้น") }}</span>
+            </button>
+            <button v-if="batchList.length > 0" @click="batchList = []" type="button"
+                class="text-xs text-slate-400 hover:text-rose-400 transition cursor-pointer">
+                {{ t("ล้างคิวทั้งหมด") }}
+            </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4">
+            <div class="text-right text-xs">
+                <span class="text-slate-400">{{ t("มูลค่ารวมประเมิน:") }} </span>
+                <span class="font-bold font-mono text-white text-sm">${{ formatNum(batchEstimatedTotalUsd) }} USD</span>
+            </div>
+
+            <button @click="openBatchConfirmModal"
+                :disabled="batchList.length === 0"
+                :class="batchMode === 'liquidate' ? 'bg-rose-600 hover:bg-rose-500' : 'bg-sky-600 hover:bg-sky-500'"
+                class="text-xs disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold px-4 py-2 rounded-lg transition shadow flex items-center gap-2 cursor-pointer">
+                <span>{{ t("ตรวจสอบและส่งคำสั่ง (") }}{{ batchList.length }})</span>
+            </button>
+        </div>
+    </div>
+</section>
+
+<!-- Safety Confirmation Modal (Type "ok" to unlock) -->
+<div v-if="showBatchConfirmModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+        <!-- Close Button -->
+        <button @click="closeBatchConfirmModal" :aria-label="t('Close confirmation')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">✕</button>
+
+        <!-- Header -->
+        <div class="flex items-center gap-3 pb-4 mb-4 border-b border-slate-800">
+            <div>
+                <h3 class="text-sm font-bold text-white">{{ t("ยืนยันการส่งคำสั่ง Batch Order") }}</h3>
+                <p class="text-xs text-slate-400 mt-0.5">{{ t("คำสั่งซื้อขายจะถูกส่งไปยัง Webull OpenAPI โดยตรง") }}</p>
+            </div>
+        </div>
+
+        <!-- Summary Overview -->
+        <div class="bg-slate-950 p-3 rounded-lg border border-slate-800/80 mb-4 text-xs space-y-2">
+            <div class="flex justify-between">
+                <span class="text-slate-400">{{ t("รูปแบบคำสั่ง:") }}</span>
+                <span class="font-bold text-sky-400">
+                    {{ batchMode === 'liquidate' ? t("ขายล้างพอร์ตทั้งหมด") : (batchMode === 'theme' ? t("ตามธีม:") + " " + selectedThemeToTrade : t("รายหุ้น (Custom)")) }}
+                </span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-slate-400">{{ t("จำนวนคำสั่งทั้งหมด:") }}</span>
+                <span class="font-bold text-white font-mono">{{ batchList.length }} {{ t("คำสั่ง") }}</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-slate-400">{{ t("มูลค่ารวมประเมิน:") }}</span>
+                <span class="font-bold text-emerald-400 font-mono">${{ formatNum(batchEstimatedTotalUsd) }} USD</span>
+            </div>
+        </div>
+
+        <!-- Orders Preview Scroll -->
+        <div class="mb-4">
+            <div class="text-[11px] text-slate-400 font-medium mb-1.5">{{ t("รายการหุ้นที่จะส่งคำสั่ง:") }}</div>
+            <div class="max-h-36 overflow-y-auto divide-y divide-slate-800/80 bg-slate-950/60 rounded-lg border border-slate-800/80 p-2 text-xs">
+                <div v-for="(ord, i) in batchList" :key="i" class="py-1 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-white font-mono">{{ ord.symbol }}</span>
+                        <span :class="ord.side === 'BUY' ? 'text-emerald-400 bg-emerald-500/10' : 'text-rose-400 bg-rose-500/10'"
+                            class="text-[10px] font-bold px-1.5 py-0.2 rounded font-mono">
+                            {{ t(ord.side) }}
+                        </span>
+                        <span class="text-[10px] text-slate-500 font-mono">{{ ord.order_type }}</span>
+                    </div>
+                    <div class="font-mono text-slate-300 text-[11px]">
+                        {{ formatNum(ord.qty) }} {{ t("หุ้น @ $") }}{{ formatNum(ord.price) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Safety Guard: Type "ok" -->
+        <div class="mb-6 p-3 bg-rose-950/20 border border-rose-900/40 rounded-xl">
+            <label class="block text-xs font-semibold text-rose-300 mb-1.5">
+                {{ t("ยืนยันความปลอดภัย: พิมพ์คำว่า") }} <span class="bg-rose-900/60 text-white px-1.5 py-0.5 rounded font-mono font-bold">ok</span> {{ t("เพื่อปลดล็อกปุ่มส่งคำสั่ง:") }}
+            </label>
+            <input v-model="batchConfirmText"
+                @keyup.enter="isBatchConfirmValid && executeConfirmedBatchOrders()"
+                type="text"
+                :placeholder="t(&quot;พิมพ์ \&quot;ok\&quot; ที่นี่...&quot;)"
+                autofocus
+                class="w-full bg-slate-950 border border-slate-700 focus:border-rose-500 px-3 py-2 rounded-lg text-sm text-center font-mono font-bold tracking-widest text-white outline-none transition">
+            <div v-if="batchConfirmText && !isBatchConfirmValid" class="text-[11px] text-rose-400 mt-1 text-center">
+                {{ t("กรุณาพิมพ์ \"ok\" หรือ \"OK\" ให้ถูกต้อง") }}
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center justify-end gap-3">
+            <button @click="closeBatchConfirmModal" type="button"
+                class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg transition cursor-pointer">
+                {{ t("ยกเลิก") }}
+            </button>
+            <button @click="executeConfirmedBatchOrders"
+                :disabled="!isBatchConfirmValid || batchSubmitting"
+                :class="isBatchConfirmValid ? (batchMode === 'liquidate' ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-950 ring-2 ring-rose-400' : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950 ring-2 ring-emerald-400') : 'bg-slate-800 text-slate-500 cursor-not-allowed'"
+                class="text-xs font-bold px-5 py-2.5 rounded-lg transition flex items-center gap-2 cursor-pointer">
+                <span>{{ batchSubmitting ? t('กำลังส่งคำสั่ง...') : t('ยืนยันส่ง {0} คำสั่ง', batchList.length) }}</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Notice for unauthenticated visitors in Trade Desk -->
+<div v-if="!ownerAuthenticated || authRole !== 'HUMAN'" class="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center space-y-3 shadow-sm">
+    <h3 class="text-base font-bold text-white">{{ t("BATCH ORDER EXECUTION DESK") }}</h3>
+    <p class="text-xs text-slate-400 max-w-md mx-auto">
+        {{ t("โต๊ะส่งคำสั่งซื้อขายจริง (Webull Private OpenAPI) ถูกจำกัดสิทธิ์เฉพาะบัญชี Google ของเจ้าของระบบ ร่วมกับการยืนยัน Master Key") }}
+    </p>
+    <button @click="redirectToOwnerLogin()" class="text-xs bg-sky-600 hover:bg-sky-500 text-white font-semibold px-4 py-2 rounded-xl transition inline-flex items-center gap-1.5 shadow cursor-pointer">
+        <span>{{ t("เข้าสู่ระบบด้วย Google (Sign In)") }}</span>
+    </button>
+</div>
+
+</div>

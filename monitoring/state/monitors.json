@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-08T11:15:01+07:00",
+  "quota": {
+    "updated_at": "2026-12-08T11:15:01+07:00",
+    "available": true,
+    "source": "agy usage --json",
+    "groups": [
+      {
+        "name": "Gemini Models",
+        "buckets": [
+          {
+            "id": "gemini-weekly",
+            "window": "weekly",
+            "window_label": "รอบรายสัปดาห์",
+            "name": "Weekly Limit Remaining",
+            "remaining_pct": 83.6,
+            "reset_at": "2026-12-13 15:47 +07:00",
+            "source": "agy usage --json"
+          },
+          {
+            "id": "gemini-5h",
+            "window": "5h",
+            "window_label": "รอบ 5 ชั่วโมง",
+            "name": "Five Hour Limit Remaining",
+            "remaining_pct": 100.0,
+            "reset_at": "2026-12-08 16:15 +07:00",
+            "source": "agy usage --json"
+          }
+        ]
+      },
+      {
+        "name": "Claude and GPT models",
+        "buckets": [
+          {
+            "id": "3p-weekly",
+            "window": "weekly",
+            "window_label": "รอบรายสัปดาห์",
+            "name": "Weekly Limit Remaining",
+            "remaining_pct": 96.3,
+            "reset_at": "2026-12-08 20:43 +07:00",
+            "source": "agy usage --json"
+          },
+          {
+            "id": "3p-5h",
+            "window": "5h",
+            "window_label": "รอบ 5 ชั่วโมง",
+            "name": "Five Hour Limit Remaining",
+            "remaining_pct": 100.0,
+            "reset_at": "ยังไม่เริ่มนับรอบ (เต็ม 100%)",
+            "source": "agy usage --json"
+          }
+        ]
+      }
+    ],
+    "unmeasurable": [
+      {
+        "label": "รายละเอียดค่าใช้จ่ายรายบทสนทนา / แพ็กเกจเว็บ",
+        "value": "วัดจากเครื่องนี้ไม่ได้",
+        "source": "no local non-secret source"
+      }
+    ]
+  },
+  "vps": {
+    "updated_at": "2026-12-08T11:15:06+07:00",
+    "available": true,
+    "caps": {
+      "instances": 1,
+      "shape": "VM.Standard.A1.Flex",
+      "ocpu": 4,
+      "ram_gb": 24,
+      "storage_gb": 200,
+      "source": "static guardrail config (BRIEF5.md)"
+    },
+    "unmeasurable": [
+      {
+        "label": "เครดิตคงเหลือ OCI แบบเรียลไทม์ / ค่าใช้จ่าย egress สด",
+        "value": "วัดจากเครื่องนี้ไม่ได้",
+        "source": "OCI usage API lags ~24h and exposes no direct remaining-credit endpoint"
+      }
+    ],
+    "loadavg": {
+      "1m": 0.11,
+      "5m": 0.09,
+      "15m": 0.09,
+      "ocpu_count": 4,
+      "source": "/proc/loadavg + os.cpu_count()"
+    },
+    "memory": {
+      "total_bytes": 25137184768,
+      "used_bytes": 3323334656,
+      "available_bytes": 21813850112,
+      "total_gb": 23.41,
+      "used_gb": 3.1,
+      "available_gb": 20.32,
+      "used_pct": 13.2,
+      "source": "/proc/meminfo"
+    },
+    "disk": {
+      "mount": "/",
+      "total_gb": 192.69,
+      "used_gb": 19.56,
+      "free_gb": 173.11,
+      "used_pct": 10.2,
+      "source": "shutil.disk_usage('/')"
+    },
+    "uptime": {
+      "seconds": 729020,
+      "text": "8 วัน 10 ชม. 30 นาที",
+      "source": "/proc/uptime"
+    },
+    "oracle_cost": {
+      "available": true,
+      "generated_at": "2026-12-08T07:30:01.588809+07:00",
+      "currency": "SGD",
+      "total_cost": 0.0,
+      "through_date_utc": "2026-12-08",
+      "trial_start": "2026-11-28",
+      "trial_end": "2026-12-27",
+      "estimated_remaining_credit": 400.0,
+      "is_estimate": true,
+      "source": "~/projects/oracle-monitor/report.json"
+    }
+  },
+  "webool": {
+    "updated_at": "2026-12-08T11:15:06+07:00",
+    "available": true,
+    "production": {
+      "available": false,
+      "ok": false,
+      "status_code": null,
+      "latency_ms": 8214.2,
+      "error": "<urlopen error timed out>",
+      "url": "https://example.com/",
+      "source": "HTTP GET https://example.com/"
+    },
+    "staging": {
+      "available": true,
+      "ok": true,
+      "status_code": 200,
+      "latency_ms": 6.8,
+      "url": "http://127.0.0.1:8001/health",
+      "source": "HTTP GET http://127.0.0.1:8001/health"
+    },
+    "staging_release": {
+      "available": true,
+      "release": "20261130T132022Z",
+      "source": "/home/ubuntu/apps/webool-staging/current"
+    },
+    "git": {
+      "available": true,
+      "branch": "main",
+      "commit": "aae02d0",
+      "commit_time": "2026-11-30T20:20:13+07:00",
+      "working_tree": "clean",
+      "source": "git metadata (/home/ubuntu/actions-runner/_work/Webool_api/Webool_api)"
+    },
+    "unmeasurable": [
+      {
+        "label": "วันหมดอายุโทเค็นโบรกเกอร์ / สถานะคีย์ API",
+        "value": "วัดจากเครื่องนี้ไม่ได้",
+        "source": "ไม่มีแหล่งข้อมูลที่ไม่ใช่ความลับบนเครื่องนี้ (ไม่อ่าน .env / .env / conf/token.txt)"
+      }
+    ]
+  }
+}

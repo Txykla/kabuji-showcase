@@ -1,0 +1,172 @@
+<!-- ==================== TAB 4: SETTINGS & VAULT ==================== -->
+<div v-show="currentTab === 'vault'" class="space-y-6 my-6">
+<section class="personal-workspace settings-status" :aria-label="t('บริบทพอร์ตภายใน')" data-testid="workspace">
+    <h2 class="settings-title">{{ t("สถานะระบบและบัญชี") }}</h2>
+    <div class="settings-owner-controls">
+            <button v-if="!isPlayground && authRole === 'HUMAN'" type="button" @click="syncWebullNow" :disabled="syncing"
+                class="text-[11px] sm:text-xs bg-sky-50 hover:bg-sky-100 disabled:opacity-50 border border-sky-300 px-2 py-1 rounded-xl transition inline-flex items-center gap-1 font-medium cursor-pointer min-h-[30px]"
+                :title="t('Sync Webull')">
+                <span>{{ syncing ? t("กำลัง Sync…") : t("Sync Webull") }}</span>
+            </button>
+
+            <span :class="getRoleBadgeClass()" data-testid="role-badge"
+                class="px-2 py-1 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 max-w-[160px] md:max-w-[230px] 2xl:max-w-none truncate min-h-[30px]"
+                :title="getRoleBadgeText()">
+                <span class="truncate">{{ getRoleBadgeText() }}</span>
+                <span v-if="ownerAuthenticated" data-testid="action-state-pill" class="session-label">{{ actionSessionActive ? t("ACTION") + " " + actionTimeLabel : t("READ-ONLY · 12h") }}</span>
+            </span>
+            <button v-if="ownerAuthenticated && !actionSessionActive" type="button" @click="openLoginModal"
+                data-testid="action-unlock-btn"
+                class="text-[11px] sm:text-xs bg-sky-100 hover:bg-sky-200 border border-sky-400 font-semibold px-2.5 py-1 rounded-xl transition inline-flex items-center gap-1 cursor-pointer min-h-[30px]"
+                :title="t('ปลดล็อกสิทธิ์ทำรายการ (15 นาที)')">
+                <span>{{ t("ปลดล็อก") }}</span>
+            </button>
+            <button v-if="ownerAuthenticated && actionSessionActive" type="button" @click="lockActionSession"
+                data-testid="action-lock-btn"
+                class="text-[11px] sm:text-xs bg-amber-100 hover:bg-amber-200 border border-amber-400 font-semibold px-2.5 py-1 rounded-xl transition inline-flex items-center gap-1 cursor-pointer min-h-[30px]"
+                :title="t('ล็อกสิทธิ์ทำรายการกลับเป็น Read-Only')">
+                <span>{{ t("ล็อก") }}</span>
+            </button>
+            <button v-if="ownerAuthenticated" type="button" @click="logout(false)"
+                data-testid="logout-btn"
+                class="text-[11px] sm:text-xs bg-slate-100 hover:bg-rose-100 border border-slate-300 px-2 py-1 rounded-xl transition cursor-pointer inline-flex items-center gap-1 min-h-[30px]"
+                :title="t('ออกจากระบบ')" :aria-label="t('ออกจากระบบ')">
+                <span>{{ t("ออกจากระบบ") }}</span>
+            </button>
+    </div>
+    <p class="privacy-session-note">{{ t("เซสชันอ่านพอร์ตอยู่ได้สูงสุด 12 ชม. และหมดอายุเมื่อไม่ใช้งาน 60 นาที สิทธิ์ทำรายการมีอายุ 15 นาที") }}</p>
+    <div id="dashboard-status" class="dashboard-status">
+        <span class="ai-indicator"><i :class="!museContextReady ? 'unknown' : museConfig.trading_halted ? 'halted' : 'running'"></i>{{ !museContextReady ? 'AI —' : t(museConfig.trading_halted ? 'AI HALTED' : 'AI ACTIVE') }}</span>
+        <span data-testid="workspace-mode">{{ museModeLabel }}</span>
+        <span data-testid="workspace-nav">NAV: {{ money(activePortfolioNav, 'USD') }}</span>
+        <span v-if="!isPlayground">Webull: {{ brokerConnectionLabel }}</span>
+        <span>{{ t('ตลาด:') }} {{ t((isPlayground ? museStatus.market_session : publicStatusPhase === 'ready' ? publicAiStatus?.market_session : null) || 'ยังไม่ทราบ') }}</span>
+        <details v-if="!isPlayground" class="ledger-info"><summary :aria-label="t('ข้อมูล Ledger')">{{ t("ⓘ Ledger") }}</summary><p>{{ t("เลือกชุดข้อมูล ledger ของระบบ ไม่ใช่สลับบัญชี Webull · API ของระบบแยกจากสิทธิ์บัญชี broker") }}<br>{{ t("รับข้อมูล:") }} {{ museReadState.portfolio.receivedAt ? formatBkkTime(museReadState.portfolio.receivedAt) : t("ยังไม่มี") }} {{ t("· ไม่ใช่เวลาราคา quote") }}</p></details>
+        <button class="workspace-open" ref="drawerOpener" @click="openWorkspaceDrawer" :aria-expanded="workspaceDrawerOpen" aria-controls="workspace-drawer">{{ t("งานประจำวัน") }} <span v-if="workspaceErrors.length">({{ workspaceErrors.length }})</span></button>
+        <button @click="ownerAuthenticated ? openLoginModal() : redirectToOwnerLogin()">{{ ownerAuthenticated ? (actionSessionActive ? t("สิทธิ์ทำรายการเปิดอยู่") : t("ยืนยันสิทธิ์ทำรายการ")) : t("เข้าสู่ระบบ Google") }}</button>
+    </div>
+    <div class="sr-only" role="status" aria-live="polite" data-testid="workspace-status">{{ workspaceMessage }}</div>
+</section>
+    <section class="personal-workspace settings-status privacy-setting" aria-labelledby="privacy-setting-title">
+        <div>
+            <h2 class="settings-title" id="privacy-setting-title">{{ t("ความเป็นส่วนตัวและคุกกี้") }}</h2>
+            <p>{{ t("จัดการค่าที่จำไว้บนเบราว์เซอร์นี้") }}</p>
+        </div>
+        <button type="button" class="privacy-button" @click="openBrowserPrivacy" data-testid="account-privacy-settings">{{ t("จัดการคุกกี้") }}</button>
+    </section>
+    <!-- 7. Encrypted Key Vault & Custom Password Manager (Master Human Only) -->
+    <div v-if="!isPlayground && authRole === 'HUMAN'" class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between pb-3 mb-4 border-b border-slate-800 gap-2">
+            <div>
+                <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <span>{{ t("SECURITY &amp; ENCRYPTED KEY VAULT (ตั้งรหัสผ่านส่วนตัว &amp; เข้ารหัสโทเคนลง DB)") }}</span>
+                    </h3>
+                    <span v-if="actionSessionActive && vaultInfo.using_default_master_key" class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full">
+                        {{ t("แนะนำให้เปลี่ยนรหัสผ่านพื้นฐาน") }}
+                    </span>
+                    <span v-else-if="actionSessionActive && vaultInfo.using_default_master_key === false" class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full">
+                        {{ t("CUSTOM KEY PROTECTED") }}
+                    </span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    {{ t("รหัสผ่านและโทเคนทุกรายการได้รับการปกป้องด้วย") }} <strong>{{ t("ระบบแฮชและเข้ารหัสหลายชั้น (Zero-Knowledge &amp; AES Encryption)") }}</strong> {{ t("เพื่อความปลอดภัยสูงสุด (ไม่มีการจัดเก็บ Plaintext เด็ดขาด)") }}
+                </p>
+            </div>
+            <button @click="loadVaultStatus" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded transition cursor-pointer">
+                {{ t("ตรวจสอบสถานะ Vault") }}
+            </button>
+        </div>
+
+        <p v-if="!actionSessionActive" class="text-sm text-slate-400 mb-4">{{ t("ยืนยัน Master Key เพื่อดูสถานะ Vault หรือเปลี่ยนรหัส สิทธิ์ดูพอร์ตยังใช้งานได้ตามปกติ") }}</p>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+            <!-- 1. Custom Master Password -->
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800/80 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-emerald-400">{{ t("รหัสผ่าน Master Admin ของคุณ") }}</span>
+                    <span class="text-[10px] font-mono bg-emerald-950/60 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-800/50">{{ t("Zero-Knowledge Hash") }}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 font-mono truncate">
+                    {{ t("DB Hash:") }} {{ vaultInfo.credentials?.AUTH_HUMAN_MASTER?.hash_prefix || '[ENCRYPTED & PROTECTED]' }}
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <input v-model="newMasterPassword" :type="showVaultPlain ? 'text' : 'password'" :placeholder="t('ตั้งรหัสผ่านใหม่ของคุณ (ขั้นต่ำ 8 ตัว)...')" class="bg-slate-900 border border-slate-700 focus:border-emerald-400 text-white font-mono text-xs px-2.5 py-1.5 rounded w-full outline-none">
+                    <button type="button" @click="showVaultPlain = !showVaultPlain" class="px-2 py-1.5 bg-slate-800 rounded text-slate-300 cursor-pointer"
+                        :aria-label="t(showVaultPlain ? 'Hide password' : 'Show password')" :aria-pressed="showVaultPlain">
+                        <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <use :href="'assets/ui-icons.svg#' + (showVaultPlain ? 'eye-off' : 'eye')"></use>
+                        </svg>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <button type="button" @click="generateRandomSecret('HUMAN_MASTER')" class="text-[11px] text-sky-400 hover:text-sky-300 underline cursor-pointer">
+                        {{ t("สุ่มรหัสผ่านปลอดภัยสูง") }}
+                    </button>
+                    <button type="button" @click="updateVaultCredential('HUMAN_MASTER', newMasterPassword)" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded transition cursor-pointer">
+                        {{ t("บันทึกรหัสผ่านใหม่") }}
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Muse Trading Token -->
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800/80 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-sky-400">Muse Trader API Token</span>
+                    <span class="text-[10px] font-mono bg-sky-950/60 text-sky-300 px-1.5 py-0.5 rounded border border-sky-800/50">{{ t("ENCRYPTED CREDENTIAL") }}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 font-mono">
+                    {{ t("Token ปัจจุบัน:") }} <span class="text-white">{{ vaultInfo.credentials?.AUTH_MUSE_TRADER?.masked_token || '****' }}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <input v-model="newMuseToken" type="text" :placeholder="t('ตั้ง Muse Token ใหม่ หรือกดสุ่ม...')" class="bg-slate-900 border border-slate-700 focus:border-sky-400 text-white font-mono text-xs px-2.5 py-1.5 rounded w-full outline-none">
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <button type="button" @click="generateRandomSecret('MUSE_TRADER')" class="text-[11px] text-sky-400 hover:text-sky-300 underline cursor-pointer">
+                        {{ t("สุ่มสร้าง Token ใหม่") }}
+                    </button>
+                    <button type="button" @click="updateVaultCredential('MUSE_TRADER', newMuseToken)" class="bg-sky-600 hover:bg-sky-500 text-white font-bold px-3 py-1.5 rounded transition cursor-pointer">
+                        {{ t("หมุนเวียน Token") }}
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. Muse Hook Read-Only Token -->
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800/80 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-indigo-400">Muse Hook Reader Token</span>
+                    <span class="text-[10px] font-mono bg-indigo-950/60 text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-800/50">{{ t("Read-Only Vault") }}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 font-mono">
+                    {{ t("Token ปัจจุบัน:") }} <span class="text-white">{{ vaultInfo.credentials?.AUTH_MUSE_READER?.masked_token || '****' }}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <input v-model="newHookToken" type="text" :placeholder="t('ตั้ง Hook Token ใหม่ หรือกดสุ่ม...')" class="bg-slate-900 border border-slate-700 focus:border-indigo-400 text-white font-mono text-xs px-2.5 py-1.5 rounded w-full outline-none">
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <button type="button" @click="generateRandomSecret('MUSE_READER')" class="text-[11px] text-sky-400 hover:text-sky-300 underline cursor-pointer">
+                        {{ t("สุ่มสร้าง Token ใหม่") }}
+                    </button>
+                    <button type="button" @click="updateVaultCredential('MUSE_READER', newHookToken)" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded transition cursor-pointer">
+                        {{ t("หมุนเวียน Token") }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<!-- ========================================================================================= -->
+
+
+    <!-- Login card for Settings & Vault when logged out -->
+    <div v-if="!ownerAuthenticated || authRole !== 'HUMAN'" class="bg-slate-900 border border-slate-800 rounded-2xl p-8 max-w-lg mx-auto shadow-2xl text-center space-y-4 my-8">
+        <h3 class="text-base font-bold text-white">{{ t("OWNER KEY VAULT") }}</h3>
+        <p class="text-xs text-slate-400">
+            {{ t("ส่วนการจัดการรหัสผ่าน โทเคน และกุญแจ Webull สงวนสิทธิ์เฉพาะบัญชี Google ของเจ้าของระบบ ร่วมกับการยืนยัน Master Key") }}
+        </p>
+        <button @click="redirectToOwnerLogin()" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl transition shadow flex items-center gap-2 mx-auto cursor-pointer">
+            <span>{{ t("เข้าสู่ระบบด้วย Google (Sign In)") }}</span>
+        </button>
+    </div>
+
+</div>

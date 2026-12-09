@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+  <meta charset='utf-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1'>
+  <title>Research Journal — Synthetic Sandbox</title>
+  <link rel='stylesheet' href='../components/research_journal_panel.css'>
+</head>
+<body>
+  <main class='rj-sandbox'>
+    <h1 class='rj-sandbox-title'>Research Journal — Synthetic Preview</h1>
+    <p class='rj-sandbox-note'>
+      Standalone sandbox using static inline fixture data only; no network or real API.
+      This is an unauthenticated SYNTHETIC PREVIEW. Expected/missed/late run classification
+      and market-data freshness remain deferred and are never inferred here. The HOLD
+      decision includes a hostile text sample, rendered as plain text only.
+    </p>
+    <div class='rj-controls'>
+      <label class='rj-control-label' for='portfolio-select'>Portfolio</label>
+      <select id='portfolio-select' class='rj-select'>
+        <option value=''>Select a portfolio…</option>
+        <option value='paper-a'>paper-a (runs + decisions)</option>
+        <option value='paper-b'>paper-b (failed run, no decisions)</option>
+        <option value='paper-empty'>paper-empty (no runs)</option>
+      </select>
+      <button id='refresh-button' type='button' class='rj-refresh-control'>Refresh</button>
+      <label class='rj-check-label' for='error-toggle'>
+        <input type='checkbox' id='error-toggle' class='rj-toggle'>
+        Simulate provider failure (error/retry demo)
+      </label>
+    </div>
+    <div id='panel-host' class='rj-host'></div>
+  </main>
+  <script src='../components/research_journal_panel.js'></script>
+  <script>
+    'use strict';
+
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    let failRequests = false;
+
+    const journalData = {
+      'paper-a': {
+        runs: [{
+          run_id: 'run-a',
+          idempotency_key: 'key-a',
+          portfolio: 'paper-a',
+          status: 'succeeded',
+          strategy_version: null,
+          rule_version: null,
+          scheduled_at: null,
+          started_at: '2026-11-08T10:00:00.000000Z',
+          finished_at: '2026-11-08T10:01:00.000000Z',
+          summary: 'Synthetic research only',
+          error_summary: null
+        }],
+        decisions: {
+          'run-a': [{
+            decision_id: 'decision-a',
+            idempotency_key: 'decision-key-a',
+            run_id: 'run-a',
+            portfolio: 'paper-a',
+            action: 'HOLD',
+            source_urls: ['https://example.invalid/evidence'],
+            ticker: 'TEST',
+            thesis: '<img src=x onerror=alert(1)> is text only',
+            rule_version: null,
+            source_ts: null,
+            market_ts: null,
+            observed_ts: null,
+            order_ref: null
+          }, {
+            decision_id: 'decision-no-action',
+            idempotency_key: 'decision-key-none',
+            run_id: 'run-a',
+            portfolio: 'paper-a',
+            action: 'NO_ACTION',
+            source_urls: [],
+            ticker: 'TEST',
+            thesis: 'Explicit synthetic NO_ACTION',
+            rule_version: null,
+            source_ts: null,
+            market_ts: null,
+            observed_ts: null,
+            order_ref: null
+          }]
+        }
+      },
+      'paper-b': {
+        runs: [{
+          run_id: 'run-b',
+          idempotency_key: 'key-b',
+          portfolio: 'paper-b',
+          status: 'failed',
+          strategy_version: null,
+          rule_version: null,
+          scheduled_at: null,
+          started_at: '2026-11-08T10:00:00.000000Z',
+          finished_at: '2026-11-08T10:01:00.000000Z',
+          summary: null,
+          error_summary: 'Synthetic failure'
+        }],
+        decisions: {}
+      },
+      'paper-empty': { runs: [], decisions: {} }
+    };
+
+    const provider = {
+      async listRuns(params) {
+        await delay(150);
+        if (failRequests) throw new Error('Simulated provider failure');
+        const all = (journalData[params.portfolio] || { runs: [] }).runs;
+        let items = all.slice();
+        if (params.after_id) {
+          const idx = items.findIndex((r) => r.run_id === params.after_id);
+          items = idx === -1 ? [] : items.slice(idx + 1);
+        }
+        const limit = Number.isInteger(params.limit) ? params.limit : 50;
+        return { items: items.slice(0, limit).map((r) => Object.assign({}, r)), next_cursor: null };
+      },
+      async listDecisions(params) {
+        await delay(150);
+        if (failRequests) throw new Error('Simulated provider failure');
+        const portfolioData = journalData[params.portfolio] || { decisions: {} };
+        const all = portfolioData.decisions[params.run_id] || [];
+        let items = all.slice();
+        if (params.after_id) {
+          const idx = items.findIndex((d) => d.decision_id === params.after_id);
+          items = idx === -1 ? [] : items.slice(idx + 1);
+        }
+        const limit = Number.isInteger(params.limit) ? params.limit : 50;
+        return { items: items.slice(0, limit).map((d) => Object.assign({}, d)), next_cursor: null };
+      }
+    };
+
+    const panel = new ResearchJournalPanel(document.getElementById('panel-host'), {
+      provider: provider,
+      dataSource: 'synthetic',
+      mode: 'paper',
+      portfolio: null
+    });
+
+    document.getElementById('portfolio-select').addEventListener('change', (event) => {
+      panel.setPortfolio(event.target.value === '' ? null : event.target.value);
+    });
+    document.getElementById('refresh-button').addEventListener('click', () => panel.refresh());
+    document.getElementById('error-toggle').addEventListener('change', (event) => {
+      failRequests = event.target.checked;
+    });
+  </script>
+</body>
+</html>

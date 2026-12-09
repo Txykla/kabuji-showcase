@@ -1,0 +1,609 @@
+<!-- ==================== TAB 3: MUSE AI DESK ==================== -->
+<div v-show="currentTab === 'muse'" class="space-y-6 my-6 relative">
+    <div class="muse-scope-control">
+        <strong v-if="workspaceMode === 'account'">AI Main</strong>
+        <label v-else class="portfolio-control"><span>{{ t(isPlayground ? 'เลือกพอร์ตจำลอง' : 'เลือกพอร์ต AI') }}</span>
+            <select :value="selectedMusePortfolio" @change="selectMusePortfolio($event.target.value)" :disabled="authRole === 'PUBLIC'" :aria-label="t('เลือกพอร์ตภายใน')" data-testid="portfolio-selector">
+                <option v-for="pf in musePortfoliosList" :key="pf.name" :value="pf.name">{{ t(pf.label || pf.name) }}</option>
+            </select>
+        </label>
+        <button type="button" @click="loadMuseData" :disabled="!ownerAuthenticated">{{ t('รีเฟรชพอร์ต') }}</button>
+        <a v-if="workspaceMode === 'account'" :href="playgroundHref" class="workspace-link" data-testid="playground-workspace-link">{{ t('เปิด Playground') }} <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#arrow-up-right"></use></svg></a>
+    </div>
+    <div v-if="isLoadingMuse && !museContextHasData" role="status" aria-live="polite" data-testid="muse-loader"
+         class="bg-slate-900/95 border border-slate-700/80 px-6 py-6 rounded-2xl shadow-xl flex flex-col items-center gap-3 text-slate-200">
+        <div class="kabuji-loader" role="status" :aria-label="t('Loading')"><div class="kabuji-track"></div><img class="kabuji-fly" src="assets/kabuji-mascot.svg" alt=""></div>
+        <div class="text-sm font-bold text-white flex items-center gap-2 flex-wrap justify-center">
+            <span>{{ t("กำลังโหลดข้อมูลพอร์ต") }}</span>
+            <span class="kabuji-loading-badge px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono text-xs border border-sky-500/40">{{ selectedMusePortfolio }}</span>
+            <span>...</span>
+        </div>
+    </div>
+    <p v-else-if="!museContextHasData" class="text-slate-300 text-sm" role="status">{{ workspaceMessage }} {{ t("— เลือกพอร์ตหรือรีเฟรชจากแถบด้านบนได้") }}</p>
+    <div v-if="museContextHasData" class="relative">
+        <div v-if="isLoadingMuse" role="status" aria-live="polite" data-testid="muse-loader"
+             class="absolute inset-0 bg-slate-950/70 backdrop-blur-[2px] z-30 flex flex-col items-center justify-start pt-20 rounded-2xl transition-all duration-200">
+            <div class="bg-slate-900/95 border border-slate-700/80 px-8 py-6 rounded-2xl shadow-2xl flex flex-col items-center gap-3 text-slate-200">
+                <div class="kabuji-loader" role="status" :aria-label="t('Loading')"><div class="kabuji-track"></div><img class="kabuji-fly" src="assets/kabuji-mascot.svg" alt=""></div>
+                <div class="text-sm font-bold text-white flex items-center gap-2 flex-wrap justify-center">
+                    <span>{{ t("กำลังโหลดข้อมูลพอร์ต") }}</span>
+                    <span class="kabuji-loading-badge px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono text-xs border border-sky-500/40">{{ selectedMusePortfolio }}</span>
+                    <span>...</span>
+                </div>
+            </div>
+        </div>
+        <fieldset :disabled="!museContextReady" class="personal-ledger-content space-y-6" style="min-width:0;border:0;padding:0;margin:0;">
+
+
+    <!-- Dynamic Sub-Portfolio Selector: Muse Main, Playground & Custom Sub-Portfolios -->
+    <div class="flex flex-wrap items-center justify-between bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-sm gap-4">
+        <div class="flex items-center gap-3 flex-wrap">
+            <span class="text-white font-semibold">{{ selectedMusePortfolio }}</span>
+            <button v-if="workspaceMode !== 'account' && (authRole === 'HUMAN' || authRole === 'MUSE')"
+                    @click="openNewPortfolioModal"
+                    :title="t('สร้างพอร์ตย่อยจำลองใหม่')"
+                    class="text-xs bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer font-bold">
+                <span>{{ t("เพิ่มพอร์ตย่อย") }}</span>
+            </button>
+            <button v-if="selectedMusePortfolio !== 'main' && selectedMusePortfolio !== 'playground' && authRole === 'HUMAN'"
+                    @click="deleteCurrentSubPortfolio"
+                    :title="t('ลบพอร์ตย่อยนี้ถาวร')"
+                    class="text-xs bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/60 px-2.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer">
+                <span>{{ t("ลบพอร์ต") }}</span>
+            </button>
+        </div>
+        <div class="text-xs text-slate-400 font-mono flex items-center gap-2">
+            <span>{{ t("Active Sub-Ledger:") }}</span>
+            <span class="text-white font-bold px-2 py-0.5 rounded bg-slate-800 border border-slate-700">
+                {{ selectedMusePortfolio.toUpperCase() }}
+            </span>
+            <span :class="museConfig.mode === 'live' ? 'text-emerald-400 bg-emerald-950/50 border-emerald-500/40' : 'text-amber-400 bg-amber-950/50 border-amber-500/40'" class="text-[11px] font-bold px-2 py-0.5 rounded border">
+                {{ museModeLabel }}
+            </span>
+            <button v-if="selectedMusePortfolio !== 'main'"
+                    @click="resetCurrentSubPortfolio"
+                    :title="t('รีเซ็ตเงินสดและ Position พอร์ตนี้กลับสู่ $10,000')"
+                    class="text-[11px] text-amber-400 hover:text-amber-300 underline ml-2 cursor-pointer">
+                {{ t("รีเซ็ตพอร์ต") }}
+            </button>
+        </div>
+    </div>
+
+    <!-- 1. Emergency Kill Switch & Status Bar -->
+    <div :class="museConfig.trading_halted ? 'bg-rose-950/40 border-rose-600/70 ring-2 ring-rose-500/30' : 'bg-slate-900 border-slate-800'"
+         class="border rounded-2xl p-5 shadow-lg transition-all duration-300">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <!-- Left: Kill Switch Status & Explanation -->
+            <div class="flex flex-wrap items-center gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base font-bold text-white tracking-wide">
+                            {{ museConfig.trading_halted ? t("หยุดรับคำสั่งซื้อใหม่") : t("สถานะพอร์ตภายใน: ไม่ได้หยุดรับคำสั่งซื้อ") }}
+                        </h2>
+                        <span :class="museConfig.trading_halted ? 'bg-rose-500/30 text-rose-300 border-rose-500/50' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'"
+                              class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border">
+                            {{ t(museConfig.trading_halted ? 'TRADING HALTED' : 'NORMAL') }}
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        {{ museConfig.trading_halted
+                            ? t("คำสั่งซื้อขายทั้งหมดของ Muse ถูกระงับฉุกเฉิน (Reject all incoming orders)")
+                            : t("ระบบเฝ้าระวังและรองรับคำสั่งซื้อขายจาก Agentic AI อย่างปลอดภัยตามกฎความเสี่ยง") }}
+                    </p>
+                </div>
+            </div>
+
+            <!-- Right: Kill Switch Toggle Button & Mode Switch -->
+            <div class="flex flex-wrap items-center gap-3">
+                <!-- Mode Toggle (Paper vs Live) -->
+                <div v-if="selectedMusePortfolio === 'main'" class="bg-slate-950 p-1 rounded-xl border border-slate-800 flex text-xs font-mono">
+                    <button @click="setMuseMode('paper')"
+                            :class="museConfig.mode === 'paper' ? 'bg-indigo-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
+                            class="px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                        <span>{{ t("PAPER (จำลอง)") }}</span>
+                    </button>
+                    <button @click="setMuseMode('live')"
+                            :class="museConfig.mode === 'live' ? 'bg-rose-600 text-white font-bold shadow animate-pulse' : 'text-slate-400 hover:text-slate-200'"
+                            class="px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                        <span>{{ t("LIVE (เงินจริง)") }}</span>
+                    </button>
+                </div>
+                <span v-else class="text-sm text-slate-300">{{ t("เงินจำลองเท่านั้น · ไม่ส่งคำสั่งเงินจริง") }}</span>
+
+                <!-- Emergency Kill Switch Toggle -->
+                <button v-if="authRole === 'HUMAN'" @click="toggleKillSwitch" :disabled="savingMuseConfig"
+                        :class="museConfig.trading_halted
+                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-950 ring-2 ring-emerald-400'
+                            : 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-950 ring-2 ring-rose-400 animate-pulse'"
+                        class="px-4 py-2 rounded-xl text-xs font-bold transition shadow-lg flex items-center gap-2 cursor-pointer disabled:opacity-50">
+                    <span>{{ museConfig.trading_halted ? t("ปลดล็อกการเทรด (Resume Trading)") : t("กดหยุดฉุกเฉิน (KILL SWITCH)") }}</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Webull Gateway & Market Hours Info Bar -->
+        <div v-if="!isPlayground" class="mt-4 pt-4 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div class="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/60 flex items-center justify-between">
+                <span class="text-slate-400">{{ t("Webull Gateway:") }}</span>
+                <div class="flex items-center gap-2">
+                    <span class="font-mono font-bold flex items-center gap-1 text-slate-300">
+                        <span>{{ brokerConnectionLabel }}</span>
+                    </span>
+                    <button v-if="authRole === 'HUMAN'" @click="reconnectWebullNow" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-400 px-1.5 py-0.5 rounded cursor-pointer" :title="t('รีเฟรชการเชื่อมต่อ')" :aria-label="t('รีเฟรชการเชื่อมต่อ')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#refresh"></use></svg></button>
+                </div>
+            </div>
+            <div class="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/60 flex items-center justify-between">
+                <span class="text-slate-400">{{ t("Token หมดอายุ:") }}</span>
+                <span class="font-mono text-sky-400 font-semibold" :title="museStatus.webull_token_expires_at">
+                    {{ formatTokenExpiry(museStatus.webull_token_expires_at) }}
+                </span>
+            </div>
+            <div class="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/60 flex items-center justify-between">
+                <span class="text-slate-400">{{ t("US Market Session:") }}</span>
+                <span class="font-mono font-bold" :class="museStatus.market_session === 'REGULAR' ? 'text-emerald-400' : 'text-amber-400'">
+                    {{ t(museStatus.market_session || "ยังไม่ทราบ") }}
+                </span>
+            </div>
+            <div class="bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/60 flex items-center justify-between">
+                <span class="text-slate-400">{{ t("เวลาตลาดสหรัฐฯ / ไทย:") }}</span>
+                <span class="font-mono text-slate-300 text-[11px]">{{ museServerTimeBkk }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Sub-Ledger KPI Overview Cards (Isolated for Muse) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <div class="text-xs text-slate-400 font-medium">{{ t("MUSE SUB-PORTFOLIO NAV") }}</div>
+            <div class="text-2xl font-black text-white mt-1 font-mono">{{ money(musePortfolio.nav, 'USD') }} <span class="text-xs font-normal text-slate-400">{{ currencyMode }}</span></div>
+            <div class="text-[11px] text-sky-400 mt-1 font-mono">
+                {{ t("โหมด:") }} {{ t(museConfig.mode === 'live' ? "LIVE REAL MONEY" : "PAPER SIMULATION") }}
+            </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <div class="text-xs text-slate-400 font-medium">{{ t("AVAILABLE CASH (เงินสดคงเหลือ)") }}</div>
+            <div class="text-2xl font-black text-emerald-400 mt-1 font-mono">{{ money(musePortfolio.cash, 'USD') }} <span class="text-xs font-normal text-slate-400">{{ currencyMode }}</span></div>
+            <div class="text-[11px] text-slate-500 mt-1">
+                {{ museConfig.mode === 'live' ? t("งบเงินจริงที่จัดสรรไว้") : t("เงินจำลองเริ่มต้น $10,000") }}
+            </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <div class="text-xs text-slate-400 font-medium">{{ t("INVESTED VALUE (มูลค่าหุ้นที่ถือ)") }}</div>
+            <div class="text-2xl font-black text-sky-400 mt-1 font-mono">{{ money(musePortfolio.total_market_value, 'USD') }} <span class="text-xs font-normal text-slate-400">{{ currencyMode }}</span></div>
+            <div class="text-[11px] text-slate-500 mt-1">
+                {{ t("ถือครอง") }} {{ (musePortfolio.positions || []).length }} / {{ museConfig.max_positions || 10 }} {{ t("หุ้น") }}
+            </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+            <div>
+                <div class="text-xs text-slate-400 font-medium">{{ t("กำไร/ขาดทุนหุ้นที่ยังถือ") }}</div>
+                <div :class="museTotalPnl >= 0 ? 'text-emerald-400' : 'text-rose-500'" class="text-2xl font-black mt-1 font-mono">
+                    {{ money(museTotalPnl, 'USD', true) }}
+                </div>
+            </div>
+            <div class="text-[11px] text-slate-500">{{ t("Sub-Ledger แยกเด็ดขาด 100%") }}</div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+            <div>
+                <div class="text-xs text-slate-400 font-medium flex items-center justify-between">
+                    <span>{{ t("CURRENT DRAWDOWN") }}</span>
+                    <span :class="museConfig.max_drawdown_pct > 0 && (musePortfolio.drawdown_pct || 0) >= museConfig.max_drawdown_pct ? 'bg-rose-950 text-rose-300 border-rose-800' : 'bg-slate-950 text-emerald-400 border-slate-800'" class="text-[10px] px-1.5 py-0.5 rounded border font-mono">
+                        {{ museConfig.max_drawdown_pct > 0 ? t("LIMIT") + " " + museConfig.max_drawdown_pct + '%' : t('AUTO-HALT OFF') }}
+                    </span>
+                </div>
+                <div class="text-2xl font-black mt-1 font-mono" :class="(musePortfolio.drawdown_pct || 0) > 0 ? 'text-amber-400' : 'text-slate-200'">
+                    -{{ Number(musePortfolio.drawdown_pct || 0).toFixed(2) }}%
+                </div>
+            </div>
+            <div class="text-[11px] text-slate-500 font-mono">
+                {{ t("Peak:") }} {{ money(musePortfolio.high_water_mark_usd || musePortfolio.nav, 'USD') }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Historical NAV Equity Curve & Drawdown Performance Chart -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between pb-3 mb-3 border-b border-slate-800 gap-2">
+            <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-white">{{ t("MUSE HISTORICAL EQUITY CURVE &amp; DRAWDOWN") }}</h3>
+                <span class="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono">
+                    {{ t("Peak:") }} {{ money(museEquityData.high_water_mark_usd || musePortfolio.nav, 'USD') }} {{ t("| DD:") }} {{ Number(museEquityData.current_drawdown_pct || 0).toFixed(2) }}%
+                </span>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="bg-slate-950 p-0.5 rounded-lg border border-slate-800 flex text-xs font-mono">
+                    <button v-for="d in [7, 30, 90]" :key="d" @click="loadMuseEquityCurve(d)"
+                            :class="equityDaysFilter === d ? 'bg-sky-600 text-white font-bold' : 'text-slate-400 hover:text-slate-200'"
+                            class="px-2.5 py-1 rounded transition cursor-pointer">
+                        {{ d }}D
+                    </button>
+                </div>
+                <button @click="loadMuseEquityCurve(equityDaysFilter)" :title="t('Refresh Equity Curve')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded transition flex items-center gap-1 cursor-pointer" :aria-label="t('Refresh Equity Curve')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#refresh"></use></svg></button>
+            </div>
+        </div>
+        <div class="relative h-64 w-full">
+            <canvas id="museEquityCanvas"></canvas>
+        </div>
+    </div>
+
+    <!-- 3. Capital & Risk Configuration Card (Master Human Only) -->
+    <div v-if="authRole === 'HUMAN'" class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between pb-3 mb-4 border-b border-slate-800 gap-2">
+            <div>
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <span>{{ t("การจัดสรรงบประมาณเงินจริง &amp; เกณฑ์ควบคุมความเสี่ยง (Master Configuration)") }}</span>
+                </h3>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    {{ t("คุณสามารถปรับเปลี่ยนงบประมาณเงินจริงและเกณฑ์ความเสี่ยงได้ตลอดเวลา โดยไม่ต้องแก้โค้ดหรือรีสตาร์ตเซิร์ฟเวอร์") }}
+                </p>
+            </div>
+            <button @click="saveRiskConfig" :disabled="savingMuseConfig"
+                    class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+                <span>{{ savingMuseConfig ? t("กำลังบันทึก...") : t("บันทึกการตั้งค่าทั้งหมด") }}</span>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+            <!-- Live Budget Setting -->
+            <div v-if="selectedMusePortfolio === 'main'" class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="font-bold text-rose-300 flex items-center gap-1.5">
+                        <span>{{ t("งบเงินจริง (Live Budget USD)") }}</span>
+                    </label>
+                    <span class="text-[10px] text-slate-500 font-mono">LIVE_ALLOCATED_CASH</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400 font-bold">$</span>
+                    <input v-model.number="tempConfig.live_allocated_cash_usd" type="number" step="10" min="0"
+                           class="bg-slate-900 border border-rose-800/60 focus:border-rose-400 text-white font-mono font-bold text-sm px-3 py-1.5 rounded-lg w-full outline-none">
+                </div>
+                <p class="text-[11px] text-slate-400">
+                    {{ t("ปัจจุบันตั้งไว้") }} <strong class="text-white">{{ money(museConfig.live_allocated_cash_usd, 'USD') }}</strong> {{ t("(หากยังไม่พร้อม สามารถคงไว้ที่ $0.00 และใช้โหมด Paper ได้)") }}
+                </p>
+            </div>
+
+            <!-- Paper Cash Setting -->
+            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="font-bold text-indigo-300 flex items-center gap-1.5">
+                        <span>{{ t("งบจำลอง (Paper Cash USD)") }}</span>
+                    </label>
+                    <span class="text-[10px] text-slate-500 font-mono">PAPER_CASH</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400 font-bold">$</span>
+                    <input v-model.number="tempConfig.paper_cash_usd" type="number" step="100" min="0"
+                           class="bg-slate-900 border border-slate-700 focus:border-indigo-400 text-white font-mono font-bold text-sm px-3 py-1.5 rounded-lg w-full outline-none">
+                </div>
+                <p class="text-[11px] text-slate-400">
+                    {{ t("เงินสดจำลองในระบบ Sub-Ledger (ค่าตั้งต้น $10,000 USD)") }}
+                </p>
+            </div>
+
+            <!-- Max Positions -->
+            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="font-bold text-slate-200">{{ t("จำนวนหุ้นสูงสุด (Max Positions)") }}</label>
+                    <span class="text-[10px] text-slate-500 font-mono">MAX_POSITIONS</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input v-model.number="tempConfig.max_positions" type="number" min="1" max="50"
+                           class="bg-slate-900 border border-slate-700 focus:border-sky-400 text-white font-mono font-bold text-sm px-3 py-1.5 rounded-lg w-full outline-none">
+                    <span class="text-slate-400 shrink-0">{{ t("หุ้น") }}</span>
+                </div>
+                <p class="text-[11px] text-slate-400">{{ t("ตาม Variant B: กำหนดสูงสุด 10 หุ้น") }}</p>
+            </div>
+
+            <!-- Max % NAV per Position -->
+            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="font-bold text-slate-200">{{ t("สัดส่วนสูงสุดต่อหุ้น (% NAV)") }}</label>
+                    <span class="text-[10px] text-slate-500 font-mono">MAX_POS_PCT</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input v-model.number="tempConfig.max_position_pct_nav" type="number" step="0.5" min="1" max="100"
+                           class="bg-slate-900 border border-slate-700 focus:border-sky-400 text-white font-mono font-bold text-sm px-3 py-1.5 rounded-lg w-full outline-none">
+                    <span class="text-slate-400 shrink-0">%</span>
+                </div>
+                <p class="text-[11px] text-slate-400">{{ t("Variant B: 10% target + 2% buffer = 12%") }}</p>
+            </div>
+
+            <!-- Max Single Order USD -->
+            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="font-bold text-slate-200">{{ t("วงเงินสูงสุดต่อคำสั่ง (Max Order USD)") }}</label>
+                    <span class="text-[10px] text-slate-500 font-mono">MAX_ORDER_USD</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400 font-bold">$</span>
+                    <input v-model.number="tempConfig.max_order_usd" type="number" step="50" min="10"
+                           class="bg-slate-900 border border-slate-700 focus:border-sky-400 text-white font-mono font-bold text-sm px-3 py-1.5 rounded-lg w-full outline-none">
+                </div>
+                <p class="text-[11px] text-slate-400">{{ t("ป้องกันคำสั่งซื้อขายขนาดใหญ่เกินตัว (ค่ามาตรฐาน $500)") }}</p>
+            </div>
+
+            <!-- Max Daily Turnover USD -->
+            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="font-bold text-slate-200">{{ t("ยอดหมุนเวียนต่อวัน (Max Daily Turnover)") }}</label>
+                    <span class="text-[10px] text-slate-500 font-mono">MAX_DAILY_TURNOVER</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400 font-bold">$</span>
+                    <input v-model.number="tempConfig.max_daily_turnover_usd" type="number" step="100" min="50"
+                           class="bg-slate-900 border border-slate-700 focus:border-sky-400 text-white font-mono font-bold text-sm px-3 py-1.5 rounded-lg w-full outline-none">
+                </div>
+                <p class="text-[11px] text-slate-400">{{ t("จำกัดมูลค่ารวมการซื้อขายใน 1 วัน (ค่ามาตรฐาน $2,000)") }}</p>
+            </div>
+
+            <!-- Max Drawdown % (Auto Kill Switch) -->
+            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="font-bold text-amber-300 flex items-center gap-1.5">
+                        <span>{{ t("เกณฑ์ Auto Kill Switch (Max Drawdown %)") }}</span>
+                    </label>
+                    <span class="text-[10px] text-slate-500 font-mono">MAX_DRAWDOWN_PCT</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input v-model.number="tempConfig.max_drawdown_pct" type="number" step="1" min="0" max="80"
+                           class="bg-slate-900 border border-amber-800/60 focus:border-amber-400 text-white font-mono font-bold text-sm px-3 py-1.5 rounded-lg w-full outline-none">
+                    <span class="text-slate-400 shrink-0">%</span>
+                </div>
+                <p class="text-[11px] text-slate-400">
+                    {{ t("ตั้ง") }} <strong>{{ t("0% = ปิด Auto-Halt") }}</strong> {{ t("(ให้ตรง Backtest Variant B ที่ DD -25% ถึง -33%) หรือตั้ง >0% เพื่อเปิดเพดานฉุกเฉิน") }}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Muse Sub-Positions Table -->
+    <div class="kabuji-deferred-section bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between pb-3 mb-3 border-b border-slate-800 gap-2">
+            <div class="flex items-center gap-2">
+                <h3 id="agent-positions-section" class="text-sm font-bold text-white">{{ t("AGENT POSITIONS (PORTFOLIO SUB-LEDGER)") }}</h3>
+                <span class="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono">
+                    {{ (musePortfolio.positions || []).length }} {{ t("หุ้น") }}
+                </span>
+            </div>
+            <button @click="loadMusePortfolio" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded transition flex items-center gap-1 cursor-pointer">
+                <span>{{ t("รีเฟรชพอร์ต") }}</span>
+            </button>
+        </div>
+
+        <div class="kabuji-table-scroll overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="text-xs text-slate-400 border-b border-slate-800 bg-slate-950/60 font-mono">
+                    <tr>
+                        <th class="py-2.5 px-3">{{ t("SYMBOL") }}</th>
+                        <th class="py-2.5 px-3">{{ t("QUANTITY") }}</th>
+                        <th class="py-2.5 px-3">{{ t("AVG COST") }}</th>
+                        <th class="py-2.5 px-3">{{ t("LAST PRICE") }}</th>
+                        <th class="py-2.5 px-3">{{ t("MARKET VALUE") }}</th>
+                        <th class="py-2.5 px-3">{{ t("UNREALIZED P&amp;L") }}</th>
+                        <th class="py-2.5 px-3">% NAV</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/70 font-mono text-xs">
+                    <tr v-for="p in musePortfolio.positions" :key="p.symbol" class="hover:bg-slate-800/40 transition">
+                        <td class="py-2.5 px-3 font-bold text-white flex items-center gap-1.5">
+                            <span class="text-sky-400">{{ p.symbol }}</span>
+                        </td>
+                        <td class="py-2.5 px-3">{{ formatNum(p.qty) }}</td>
+                        <td class="py-2.5 px-3">{{ money(p.avg_cost, 'USD') }}</td>
+                        <td class="py-2.5 px-3">{{ money(p.last_price, 'USD') }}</td>
+                        <td class="py-2.5 px-3 font-semibold text-slate-200">{{ money(p.market_value, 'USD') }}</td>
+                        <td class="py-2.5 px-3" :class="p.unrealized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'">
+                            {{ money(p.unrealized_pnl, 'USD', true) }}
+                            <span class="text-[10px] ml-1">({{ formatPnlPct(p.unrealized_pnl, p.market_value - p.unrealized_pnl) }}%)</span>
+                        </td>
+                        <td class="py-2.5 px-3 text-slate-300">
+                            {{ musePortfolio.nav > 0 ? ((p.market_value / musePortfolio.nav) * 100).toFixed(1) : '0' }}%
+                        </td>
+                    </tr>
+                    <tr v-if="!musePortfolio.positions || musePortfolio.positions.length === 0">
+                        <td colspan="7" class="py-6 text-center text-xs text-slate-500 font-sans">
+                            {{ t("ยังไม่มีหุ้นในพอร์ตย่อย Muse (รอคำสั่ง Rebalance จาก Muse Agent หรือทดสอบส่งคำสั่ง)") }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 5. Muse Audit Journal & Order History -->
+    <div id="portfolio-orders-section" class="kabuji-deferred-section bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between pb-3 mb-3 border-b border-slate-800 gap-3">
+            <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                    <span>{{ t('ประวัติคำสั่ง Muse') }}</span>
+                </h3>
+                <span class="text-xs bg-sky-500/10 text-sky-400 border border-sky-500/20 px-2 py-0.5 rounded-full font-mono font-bold">
+                    {{ museOrders.length }} {{ t("รายการ") }}
+                </span>
+            </div>
+
+            <!-- Filter Buttons -->
+            <div class="flex flex-wrap items-center gap-2 max-w-full">
+                <div class="bg-slate-950 p-0.5 rounded-lg border border-slate-800 flex flex-wrap max-w-full text-xs font-mono">
+                    <button v-for="flt in ['ALL', 'FILLED', 'SUBMITTED', 'REJECTED', 'CANCELLED']" :key="flt"
+                            @click="museOrdersFilter = flt"
+                            :class="museOrdersFilter === flt ? 'bg-sky-600 text-white font-bold' : 'text-slate-400 hover:text-slate-200'"
+                            class="px-2.5 py-1 rounded transition cursor-pointer">
+                        {{ flt }}
+                    </button>
+                </div>
+                <button @click="loadMuseOrders" :title="t('Refresh Order History')" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded transition flex items-center gap-1 cursor-pointer" :aria-label="t('Refresh Order History')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#refresh"></use></svg></button>
+                <button v-if="authRole === 'HUMAN' && selectedMusePortfolio === 'main' && museConfig.mode === 'live'" @click="reconcileLiveOrders" :disabled="isReconciling"
+                        :title="t('Sync &amp; Reconcile live orders with Webull OpenAPI V3')"
+                        class="text-xs bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 border border-emerald-500/50 px-2.5 py-1 rounded transition flex items-center gap-1 cursor-pointer disabled:opacity-50">
+                    <span>{{ isReconciling ? t('กำลัง Sync…') : t('Sync Webull') }}</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="kabuji-table-scroll overflow-x-auto max-h-96 overflow-y-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="text-xs text-slate-400 border-b border-slate-800 bg-slate-950/80 sticky top-0 font-mono">
+                    <tr>
+                        <th class="py-2.5 px-3">{{ t("TIME (BKK)") }}</th>
+                        <th class="py-2.5 px-3">{{ t("CLIENT ORDER ID") }}</th>
+                        <th class="py-2.5 px-3">{{ t("SYMBOL") }}</th>
+                        <th class="py-2.5 px-3">{{ t("SIDE") }}</th>
+                        <th class="py-2.5 px-3">{{ t("QTY / PRICE") }}</th>
+                        <th class="py-2.5 px-3">{{ t("FILL PRICE") }}</th>
+                        <th class="py-2.5 px-3">{{ t("STATUS") }}</th>
+                        <th class="py-2.5 px-3">{{ t("REASON / AI SIGNAL") }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/70 font-mono text-xs">
+                    <tr v-for="ord in filteredMuseOrders" :key="ord.client_order_id" :data-order-id="ord.client_order_id" :class="focusedOrderId === ord.client_order_id ? 'bg-sky-950 ring-2 ring-sky-400' : ''" class="hover:bg-slate-800/40 transition">
+                        <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">{{ formatBkkTime(ord.created_at) }}</td>
+                        <td class="py-2.5 px-3 text-sky-400 font-semibold" :title="ord.client_order_id">
+                            <span class="truncate max-w-[130px] inline-block">{{ ord.client_order_id }}</span>
+                        </td>
+                        <td class="py-2.5 px-3 font-bold text-white">{{ ord.symbol }}</td>
+                        <td class="py-2.5 px-3">
+                            <span :class="ord.side === 'BUY' ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border-rose-500/30'"
+                                  class="px-2 py-0.5 rounded text-[10px] font-bold border">
+                                {{ t(ord.side) }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3 text-slate-300">
+                            {{ formatNum(ord.qty) }} @ ${{ formatNum(ord.limit_price || ord.price) }}
+                        </td>
+                        <td class="py-2.5 px-3 font-semibold" :class="ord.avg_fill_price ? 'text-emerald-300' : 'text-slate-500'">
+                            {{ ord.avg_fill_price ? '$' + formatNum(ord.avg_fill_price) : '-' }}
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <span :class="getStatusBadgeClass(ord.status)" class="px-2 py-0.5 rounded text-[10px] font-bold border">
+                                {{ t(ord.status) }}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3 font-sans">
+                            <div class="text-slate-300 font-medium">{{ ord.reason }}</div>
+                            <div v-if="ord.signal_snapshot" class="text-[10px] text-sky-400/80 font-mono mt-0.5 truncate max-w-xs" :title="JSON.stringify(ord.signal_snapshot)">{{ JSON.stringify(ord.signal_snapshot) }}
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="filteredMuseOrders.length === 0">
+                        <td colspan="8" class="py-6 text-center text-xs text-slate-500 font-sans">
+                            {{ museReadState.orders.error ? t("โหลดรายการคำสั่งไม่สำเร็จ ลองรีเฟรชจากแถบด้านบน") : t("ไม่มีคำสั่งในหมวดที่เลือก") }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 6. Muse Price Alerts & Hook State Card -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Left: Active Price Alerts -->
+        <div class="kabuji-deferred-section bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+                <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                        <span>{{ t("ACTIVE PRICE ALERTS (การเฝ้าระวังราคา)") }}</span>
+                    </h3>
+                    <span class="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono">{{ museAlerts.length }}</span>
+                </div>
+                <button @click="loadMuseAlerts" class="text-xs text-slate-400 hover:text-white transition cursor-pointer" :aria-label="t('Refresh active alerts')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#refresh"></use></svg></button>
+            </div>
+
+            <!-- Form to add quick alert -->
+            <form @submit.prevent="createQuickAlert" class="bg-slate-950/70 p-3 rounded-lg border border-slate-800/80 mb-3 flex flex-wrap items-center gap-2 text-xs">
+                <input v-model="newAlert.symbol" :placeholder="t('SYMBOL')" class="bg-slate-900 border border-slate-700 px-2 py-1.5 rounded uppercase font-bold text-white w-20 outline-none">
+                <select v-model="newAlert.condition" class="bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-white outline-none">
+                    <option value=">=">&gt;=</option>
+                    <option value="<=">&lt;=</option>
+                </select>
+                <input v-model.number="newAlert.price" type="number" step="0.01" :placeholder="t('PRICE $')" class="bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-white font-mono w-24 outline-none">
+                <input v-model="newAlert.note" :placeholder="t('โน้ต (เช่น variant_b_pullback)')" class="bg-slate-900 border border-slate-700 px-2 py-1.5 rounded text-white flex-1 min-w-[120px] outline-none">
+                <button type="submit" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded font-bold transition cursor-pointer">
+                    {{ t("+ ตั้ง Alert") }}
+                </button>
+            </form>
+
+            <div class="kabuji-table-scroll overflow-x-auto max-h-56 overflow-y-auto">
+                <table class="w-full text-left text-xs font-mono">
+                    <thead class="text-slate-400 border-b border-slate-800 bg-slate-950/60 sticky top-0">
+                        <tr>
+                            <th class="py-2 px-2.5">{{ t("SYMBOL") }}</th>
+                            <th class="py-2 px-2.5">{{ t("CONDITION") }}</th>
+                            <th class="py-2 px-2.5">{{ t("NOTE") }}</th>
+                            <th class="py-2 px-2.5 text-center">{{ t("ACTION") }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/60">
+                        <tr v-for="al in museAlerts" :key="al.id" class="hover:bg-slate-800/40">
+                            <td class="py-2 px-2.5 font-bold text-white">{{ al.symbol }}</td>
+                            <td class="py-2 px-2.5 text-sky-400 font-bold">{{ al.condition }} {{ money(al.price, 'USD') }}</td>
+                            <td class="py-2 px-2.5 text-slate-400 font-sans truncate max-w-[120px]">{{ al.note || '-' }}</td>
+                            <td class="py-2 px-2.5 text-center">
+                                <button @click="deleteMuseAlert(al.id)" class="text-rose-400 hover:text-rose-300 font-sans text-[11px] cursor-pointer">{{ t("ลบ") }}</button>
+                            </td>
+                        </tr>
+                        <tr v-if="museAlerts.length === 0">
+                            <td colspan="4" class="py-4 text-center text-slate-500 font-sans">{{ t("ไม่มีการเฝ้าระวังราคาในขณะนี้") }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Right: Triggered Events & Ack -->
+        <div class="kabuji-deferred-section bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+                <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                        <span>{{ t("TRIGGERED ALERTS (เหตุการณ์ที่กระตุ้นแล้ว)") }}</span>
+                    </h3>
+                    <span class="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono">{{ museTriggeredAlerts.length }}</span>
+                </div>
+                <button @click="loadMuseTriggeredAlerts" class="text-xs text-slate-400 hover:text-white transition cursor-pointer" :aria-label="t('Refresh triggered alerts')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="assets/ui-icons.svg#refresh"></use></svg></button>
+            </div>
+
+            <div class="kabuji-table-scroll overflow-x-auto max-h-72 overflow-y-auto">
+                <table class="w-full text-left text-xs font-mono">
+                    <thead class="text-slate-400 border-b border-slate-800 bg-slate-950/60 sticky top-0">
+                        <tr>
+                            <th class="py-2 px-2.5">{{ t("TIME (BKK)") }}</th>
+                            <th class="py-2 px-2.5">{{ t("SYMBOL") }}</th>
+                            <th class="py-2 px-2.5">{{ t("TRIGGER PRICE") }}</th>
+                            <th class="py-2 px-2.5">{{ t("STATUS") }}</th>
+                            <th class="py-2 px-2.5 text-center">{{ t("ACK") }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/60">
+                        <tr v-for="ev in museTriggeredAlerts" :key="ev.id" class="hover:bg-slate-800/40">
+                            <td class="py-2 px-2.5 text-slate-400">{{ formatBkkTime(ev.created_at) }}</td>
+                            <td class="py-2 px-2.5 font-bold text-white">{{ ev.symbol }}</td>
+                            <td class="py-2 px-2.5 text-amber-400 font-bold">{{ money(ev.triggered_price, 'USD') }}</td>
+                            <td class="py-2 px-2.5">
+                                <span :class="ev.acknowledged ? 'text-slate-400 bg-slate-800' : 'text-rose-300 bg-rose-500/20 border border-rose-500/30 font-bold'" class="px-1.5 py-0.5 rounded text-[10px]">
+                                    {{ ev.acknowledged ? 'ACKED' : 'UNACKED' }}
+                                </span>
+                            </td>
+                            <td class="py-2 px-2.5 text-center">
+                                <button v-if="!ev.acknowledged" @click="ackTriggeredAlert(ev.id)" class="bg-sky-600 hover:bg-sky-500 text-white px-2 py-0.5 rounded text-[10px] cursor-pointer font-sans">
+                                    {{ t("รับทราบ") }}
+                                </button>
+                                <span v-else class="text-slate-500 text-[10px]">✓</span>
+                            </td>
+                        </tr>
+                        <tr v-if="museTriggeredAlerts.length === 0">
+                            <td colspan="5" class="py-6 text-center text-slate-500 font-sans">{{ t("ไม่มีประวัติการแจ้งเตือนที่ถูกกระตุ้น") }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+
+    </fieldset>
+    </div>
+</div>

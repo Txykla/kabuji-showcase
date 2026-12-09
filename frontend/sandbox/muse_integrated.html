@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Muse Integrated Activity & Drawer Sandbox</title>
+  <link rel="stylesheet" href="../components/muse_drawer.css">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 30px;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .integrated-container {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    .status-bar {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 6px;
+      background: #e0f2fe;
+      border: 1px solid #bae6fd;
+      color: #0369a1;
+      font-size: 0.8125rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="integrated-container">
+    <div style="margin-bottom: 24px;">
+      <h1 style="margin: 0 0 6px; font-size: 1.5rem; color: #0f172a;">Muse Cross-Component Integration Sandbox</h1>
+      <p style="margin: 0; color: #64748b; font-size: 0.875rem;">
+        Testing real row-click interaction between <code>MuseActivityPanel</code> and <code>MuseRunDrawer</code>.
+      </p>
+    </div>
+
+    <!-- Activity Panel Container -->
+    <div id="muse-activity-container"></div>
+
+    <div class="status-bar">
+      <span>Active Event Listener: <strong id="last-selected-run">None (Click any row above)</strong></span>
+      <span style="font-size: 0.75rem; color: #0284c7;">Mode: Integration Testbed</span>
+    </div>
+  </div>
+
+  <!-- Slide-out Drawer Mount Point -->
+  <div id="muse-drawer-container"></div>
+
+  <script src="../components/muse_activity.js"></script>
+  <script src="../components/muse_drawer.js"></script>
+  <script>
+    // Initialize Drawer
+    const drawer = new MuseRunDrawer('muse-drawer-container', {
+      apiUrl: '/api/v1/muse/runs'
+    });
+
+    // Initialize Activity Panel with onSelectRun callback wiring
+    const panel = new MuseActivityPanel('muse-activity-container', {
+      apiUrl: '/api/v1/muse/runs',
+      onSelectRun: (runId) => {
+        document.getElementById('last-selected-run').textContent = `Row Clicked -> Opening drawer for ${runId}`;
+        drawer.open(runId);
+      }
+    });
+
+    // Also listen to DOM CustomEvent for verification of decoupled event dispatch
+    window.addEventListener('muse:select-run', (e) => {
+      console.log('[IntegrationSandbox] Observed custom event muse:select-run:', e.detail);
+    });
+  </script>
+</body>
+</html>

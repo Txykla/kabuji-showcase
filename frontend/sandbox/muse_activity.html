@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Muse Activity Component Sandbox</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="../components/muse_activity.css">
+  <style>
+    body {
+      background-color: #0f172a; /* slate-900 */
+      color: #e2e8f0;            /* slate-200 */
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 min-h-screen p-6 flex flex-col items-center">
+  <div class="w-full max-w-4xl space-y-6">
+    <header class="border-b border-slate-800 pb-4">
+      <h1 class="text-2xl font-bold text-slate-100">Muse Activity Sandbox</h1>
+      <p class="text-sm text-slate-400">Interactive testbed for `muse_activity` component states and API fetching.</p>
+    </header>
+
+    <!-- Control Toolbar -->
+    <section class="bg-slate-800/80 border border-slate-700/60 rounded-lg p-4 shadow-sm">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">State & Action Controls</h2>
+      <div class="flex flex-wrap gap-2.5">
+        <button
+          id="btn-loading"
+          type="button"
+          class="px-3.5 py-1.5 rounded-md text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400">
+          Simulate Loading
+        </button>
+        <button
+          id="btn-empty"
+          type="button"
+          class="px-3.5 py-1.5 rounded-md text-xs font-medium bg-slate-700 text-slate-200 border border-slate-600 hover:bg-slate-600 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-400">
+          Simulate Empty
+        </button>
+        <button
+          id="btn-success"
+          type="button"
+          class="px-3.5 py-1.5 rounded-md text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-400">
+          Simulate Success
+        </button>
+        <button
+          id="btn-error"
+          type="button"
+          class="px-3.5 py-1.5 rounded-md text-xs font-medium bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition-colors focus:outline-none focus:ring-2 focus:ring-rose-400">
+          Simulate Error
+        </button>
+        <span class="inline-block border-r border-slate-700 h-6 my-auto mx-1"></span>
+        <button
+          id="btn-fetch"
+          type="button"
+          class="px-3.5 py-1.5 rounded-md text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-500 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-400">
+          Fetch /api/v1/muse/runs
+        </button>
+      </div>
+    </section>
+
+    <!-- Component Container -->
+    <main class="bg-slate-900 border border-slate-800 rounded-lg p-4 min-h-[350px]">
+      <div id="muse-activity-container"></div>
+    </main>
+  </div>
+
+  <script src="../components/muse_activity.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const container = document.getElementById('muse-activity-container');
+      
+      // Initialize the panel component (supports common instantiation patterns: class instance, factory function, or window object)
+      let panel = null;
+      if (typeof MuseActivityPanel === 'function') {
+        panel = new MuseActivityPanel(container);
+      } else if (typeof createMuseActivityPanel === 'function') {
+        panel = createMuseActivityPanel(container);
+      } else if (window.museActivityPanel) {
+        panel = window.museActivityPanel;
+      } else if (typeof initMuseActivity === 'function') {
+        panel = initMuseActivity(container);
+      } else {
+        panel = window.panel || {};
+      }
+
+      // Wire toolbar controls
+      document.getElementById('btn-loading').addEventListener('click', () => {
+        if (panel && typeof panel.simulateState === 'function') {
+          panel.simulateState('loading');
+        } else {
+          console.warn("panel.simulateState is not defined");
+        }
+      });
+
+      document.getElementById('btn-empty').addEventListener('click', () => {
+        if (panel && typeof panel.simulateState === 'function') {
+          panel.simulateState('empty');
+        } else {
+          console.warn("panel.simulateState is not defined");
+        }
+      });
+
+      document.getElementById('btn-success').addEventListener('click', () => {
+        if (panel && typeof panel.simulateState === 'function') {
+          panel.simulateState('success');
+        } else {
+          console.warn("panel.simulateState is not defined");
+        }
+      });
+
+      document.getElementById('btn-error').addEventListener('click', () => {
+        if (panel && typeof panel.simulateState === 'function') {
+          panel.simulateState('error');
+        } else {
+          console.warn("panel.simulateState is not defined");
+        }
+      });
+
+      document.getElementById('btn-fetch').addEventListener('click', () => {
+        if (panel && typeof panel.fetchRuns === 'function') {
+          panel.fetchRuns();
+        } else {
+          console.warn("panel.fetchRuns is not defined");
+        }
+      });
+    });
+  </script>
+</body>
+</html>

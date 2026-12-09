@@ -1,0 +1,447 @@
+<!-- ==================== TAB 1: OVERVIEW ==================== -->
+<div v-show="currentTab === 'overview'" class="space-y-6">
+<div v-if="ownerAuthenticated" data-testid="overview-sync-bar" class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-xs">
+    <div class="flex items-center gap-2 text-slate-300 min-w-0">
+        <span class="inline-block w-2 h-2 rounded-full shrink-0" :class="refreshInFlight ? 'bg-sky-400 animate-pulse' : (overviewSnapshotTime ? 'bg-emerald-400' : 'bg-slate-500')" aria-hidden="true"></span>
+        <span class="font-mono truncate" data-testid="overview-last-synced">
+            {{ t("ข้อมูลพอร์ต ณ {0}", overviewSnapshotTime || '—') }}
+        </span>
+    </div>
+    <button type="button"
+        @click="refreshDashboard"
+        :disabled="refreshInFlight"
+        data-testid="overview-quick-refresh"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-sky-400 border border-slate-700 font-semibold transition cursor-pointer disabled:cursor-not-allowed">
+        <span>{{ refreshInFlight ? t("กำลังรีเฟรช…") : t("รีเฟรชข้อมูล") }}</span>
+    </button>
+</div>
+<section v-if="authRole === 'HUMAN'" class="capital-section" aria-labelledby="capital-title" data-testid="capital-ledger">
+    <div class="capital-heading">
+        <div><h2 id="capital-title">{{ t("เงินต้นและกำไรทั้งบัญชี") }}</h2><p>{{ t("บัญชี Webull รวม · หุ้นทุกส่วน + เงินสด · แสดง THB / USD พร้อมกัน") }}</p></div>
+        <button type="button" @click="toggleCapitalJournal" :disabled="capitalCsvBusy || capitalDriveBusy" :aria-expanded="capitalExpanded" aria-controls="capital-journal">{{ capitalExpanded ? t("ซ่อนรายการ") : capitalLedger?.status === 'needs_history' && !capitalLedger?.pending_entries ? t("เริ่มบันทึกเงินต้น") : t("บันทึกฝาก–ถอน") }}</button>
+    </div>
+    <p v-if="capitalPhase === 'loading'" role="status">{{ t("กำลังโหลดรายการเงินต้น…") }}</p>
+    <div v-if="capitalPhase === 'error' || capitalPhase === 'stale'" class="capital-message" role="alert">{{ capitalPhase === 'stale' ? t("ข้อมูลเดิม ·") + " " : '' }}{{ t(capitalError) }} <button type="button" @click="loadCapitalLedger">{{ t("โหลดใหม่") }}</button></div>
+    <div v-if="capitalLedger?.snapshot_id" class="capital-totals">
+        <article v-for="metric in capitalMetrics" :key="metric.field" class="capital-metric" :data-field="metric.field" :class="{ 'capital-profit': metric.field === 'profit_amount' }">
+            <h3>{{ metric.label }}</h3>
+            <strong class="capital-primary" :data-currency="currencyMode" :class="metric.field === 'profit_amount' ? valueTone(capitalLedger.totals[currencyMode]?.[metric.field]) : ''">{{ capitalLedger.totals[currencyMode]?.[metric.field] == null ? '—' : capitalMoney(capitalLedger.totals[currencyMode]?.[metric.field], currencyMode, metric.field === 'profit_amount') }} <small>{{ currencyMode }}</small></strong>
+            <span class="capital-secondary" :data-currency="secondaryCurrency" :class="metric.field === 'profit_amount' ? valueTone(capitalLedger.totals[secondaryCurrency]?.[metric.field]) : ''">{{ capitalLedger.totals[secondaryCurrency]?.[metric.field] == null ? '—' : capitalMoney(capitalLedger.totals[secondaryCurrency]?.[metric.field], secondaryCurrency, metric.field === 'profit_amount') }} {{ secondaryCurrency }}</span>
+        </article>
+    </div>
+    <template v-for="currency in ['THB', 'USD']" :key="currency"><p v-if="capitalLedger?.totals?.[currency]?.missing_fx_entries" class="capital-message">{{ t("ยังขาด FX ของ") }} {{ capitalLedger.totals[currency].missing_fx_entries }} {{ t("รายการ จึงยังเทียบกำไร") }} {{ currency }} {{ t("ไม่ได้") }}</p></template>
+    <p v-if="capitalLedger?.status === 'needs_snapshot'" class="capital-message">{{ t("ยังไม่มีข้อมูลบัญชีจาก Webull กรุณา sync ก่อนบันทึกเงินต้น") }}</p>
+    <p v-if="capitalLedger?.status === 'needs_history' && !capitalLedger?.pending_entries" class="capital-message">{{ t("ยังไม่มีเงินต้นที่ใช้เทียบกับยอดบัญชีนี้ กด “เริ่มบันทึกเงินต้น” แล้วเพิ่มประวัติฝาก–ถอนจริงก่อน ระบบจึงจะคำนวณกำไรได้") }}</p>
+    <p v-if="capitalLedger?.pending_entries" class="capital-message" role="status">{{ capitalLedger.status === 'needs_history' ? t("บันทึกเงินต้นแล้ว ·") + " " : '' }}{{ capitalLedger.pending_entries }} {{ t("รายการรอยอดบัญชีอัปเดต (รอ sync) จึงยังไม่รวมในเงินต้น/กำไร ไม่ต้องบันทึกซ้ำ") }}</p>
+    <p v-if="capitalLedger?.snapshot_at" class="capital-caption">{{ t("ยอดบัญชี ณ") }} {{ new Date(capitalLedger.snapshot_at).toLocaleString(displayLocale) }} · {{ capitalLedger.fx_rate ? '1 USD = ' + capitalLedger.fx_rate.toFixed(4) + ' THB' : t("ไม่มี FX ของ snapshot สำหรับแปลงยอดบัญชี") }}</p>
+    <details v-if="capitalLedger?.snapshot_id" class="capital-explanation"><summary>{{ t("หุ้น เงินสด และวิธีเทียบกำไร") }}</summary>
+        <p v-for="currency in ['THB', 'USD']" :key="currency">{{ currency }}{{ t(": หุ้น") }} {{ capitalMoney(capitalLedger.totals[currency]?.market_value, currency) }} {{ t("+ เงินสด") }} {{ capitalMoney(capitalLedger.totals[currency]?.cash_balance, currency) }}</p>
+        <p>{{ t("กำไร = หุ้น + เงินสด − (ฝาก − ถอน) ตามรายการที่บันทึก รวมผล FX; ไม่ใช่ TWR") }}</p>
+    </details>
+    <div v-if="capitalExpanded" id="capital-journal" class="capital-journal">
+        <p>{{ t("บันทึกเฉพาะเงินฝากเข้า/ถอนออกจากบัญชี ไม่รวมซื้อขายหุ้นหรือแลกสกุลเงินภายในบัญชี เงินต้นใช้ FX ของแต่ละรายการ ส่วนยอดปัจจุบันใช้ FX ของ snapshot") }}</p>
+        <p v-if="!actionSessionActive" class="capital-message">{{ t("กรอกข้อมูลได้ก่อน เมื่อบันทึกต้องยืนยัน Master Key แล้วกดบันทึกอีกครั้ง ระบบไม่ส่งรายการให้อัตโนมัติ") }}</p>
+        <p class="capital-date-help">{{ t("เงินต้นเดิมให้ระบุวันฝากเงินจริง หากรายการใหม่กว่ายอดบัญชีล่าสุด ระบบจะรอยอดบัญชีอัปเดตก่อนนำมาเทียบกำไร") }}</p>
+        <form @submit.prevent="saveCashFlow">
+            <fieldset :disabled="capitalSaving || capitalPhase !== 'ready' || !capitalLedger?.snapshot_id" class="capital-form">
+                <label>{{ t("ประเภทรายการ") }}<select v-model="capitalForm.kind" :aria-label="t('ประเภทรายการ')"><option value="deposit">{{ t("ฝากเข้า") }}</option><option value="withdrawal">{{ t("ถอนออก") }}</option></select></label>
+                <label>{{ t("สกุลเงิน") }}<select v-model="capitalForm.currency" :aria-label="t('สกุลเงิน')"><option>THB</option><option>USD</option></select></label>
+                <label>{{ t("จำนวนเงิน") }}<input ref="cashAmount" v-model="capitalForm.amount" :aria-label="t('จำนวนเงิน')" type="number" inputmode="decimal" min="0.01" step="0.01" max="9999999999999.99" required></label>
+                <label>{{ t("วันและเวลา") }}<input v-model="capitalForm.occurred_at" :aria-label="t('วันและเวลา')" type="datetime-local" required></label>
+                <label class="capital-fx">{{ t("FX วันทำรายการ (1 USD = THB)") }}<input v-model="capitalForm.fx_rate" :aria-label="t('FX วันทำรายการ (1 USD = THB)')" type="number" inputmode="decimal" min="0.00000001" max="9999999999.99999999" step="0.00000001" :placeholder="t('เว้นว่างได้ แต่แปลงข้ามสกุลไม่ได้')"><button v-if="capitalLedger?.fx_rate" type="button" @click="capitalForm.fx_rate = String(Number(capitalLedger.fx_rate.toFixed(8)))">{{ t("ใช้ FX snapshot") }} {{ capitalLedger.fx_rate.toFixed(4) }}</button></label>
+                <label>{{ t("หมายเหตุ") }}<input v-model="capitalForm.note" :aria-label="t('หมายเหตุ')" maxlength="250" :placeholder="t('เช่น เงินต้นเดิม / ฝากเพิ่ม')"></label>
+                <button type="submit" class="capital-submit">{{ capitalSaving ? t("กำลังบันทึก…") : t("บันทึกรายการ") }}</button>
+            </fieldset>
+        </form>
+        <p v-if="capitalSaveError" role="alert" class="capital-message">{{ t(capitalSaveError) }}</p><p v-if="capitalNotice" role="status" class="capital-message">{{ t(capitalNotice) }}</p>
+        <details class="capital-drive" @toggle="$event.currentTarget.open && requestCapitalDrive()">
+            <summary>{{ t("ซิงก์ CSV จาก Google Drive") }}</summary>
+            <p id="capital-drive-help">{{ t("คัดลอกลิงก์จากเมนูแชร์ของไฟล์ .csv แล้ววางที่นี่ ระบบตรวจทุกวัน 08:00 เวลาไทย") }}</p>
+            <a class="capital-download" :href="`${getApiBase()}/api/v1/trade/cash-flows/template.csv`" download="kabuji-capital-template.csv">{{ t("ดาวน์โหลดเทมเพลต CSV") }}</a>
+            <p v-if="capitalDriveBusy" role="status">{{ t(capitalDriveBusy === 'POST' ? "กำลังซิงก์ Google Drive…" : "กำลังตรวจสถานะ Google Drive…") }}</p>
+            <p v-if="capitalDriveError" role="alert" class="capital-message">{{ t(capitalDriveError) }}</p>
+            <p v-if="capitalDrive?.status === 'not_initialized'" class="capital-message">{{ t("ยังไม่ได้เปิดระบบซิงก์ Google Drive บนเซิร์ฟเวอร์") }}</p>
+            <p v-if="capitalDrive?.status === 'account_changed'" class="capital-message">{{ t("บัญชีเปลี่ยนแล้ว กรุณาตั้งลิงก์สำหรับบัญชีปัจจุบัน") }}</p>
+            <form v-if="capitalDrive && capitalDrive.status !== 'not_initialized'" @submit.prevent="requestCapitalDrive('PUT', capitalDriveLink.trim())">
+                <label>{{ t("ลิงก์ไฟล์ CSV ใน Google Drive") }}
+                    <input type="url" v-model="capitalDriveLink" aria-describedby="capital-drive-help" autocomplete="off" maxlength="1024" required :disabled="capitalDriveBusy" placeholder="https://drive.google.com/file/d/…/view">
+                </label>
+                <div class="capital-drive-actions">
+                    <button type="submit" class="capital-submit" :disabled="capitalDriveBusy || capitalPhase !== 'ready' || !capitalLedger?.snapshot_id || !capitalDriveLink.trim() || capitalDriveLink.trim() === capitalDrive.link">{{ t("บันทึกลิงก์") }}</button>
+                    <button v-if="capitalDrive.link" type="button" class="capital-submit"
+                        :disabled="capitalDriveBusy || capitalPhase !== 'ready' || !capitalLedger?.snapshot_id || capitalDriveLink.trim() !== capitalDrive.link"
+                        @click="requestCapitalDrive('POST', capitalDrive.link)">{{ t("ซิงก์ทันที") }}</button>
+                    <button v-if="capitalDrive.link" type="button" :disabled="capitalDriveBusy || capitalPhase !== 'ready'" @click="requestCapitalDrive('PUT', null)">{{ t("ยกเลิกการเชื่อม Drive") }}</button>
+                </div>
+            </form>
+            <div v-if="capitalDrive?.link" class="capital-message">
+                <p v-if="capitalDrive.status === 'waiting'" role="status">{{ t("บันทึกลิงก์แล้ว กดซิงก์ทันทีเพื่อตรวจไฟล์") }}</p>
+                <p v-else-if="capitalDrive.status === 'unchanged'">{{ t("ตรวจแล้ว ไฟล์ยังไม่มีรายการใหม่") }}</p>
+                <p v-else-if="capitalDrive.status === 'synced'">{{ t("นำเข้าแล้ว {0} รายการ · ข้าม {1} รายการ · รอ sync {2} รายการ", capitalDrive.counts.new, capitalDrive.counts.duplicate + capitalDrive.counts.voided, capitalDrive.counts.pending) }}</p>
+                <p v-else-if="capitalDrive.message" role="alert">{{ t(capitalDrive.message) }}</p>
+                <ul v-if="capitalDrive.errors?.length">
+                    <li v-for="(error, index) in capitalDrive.errors" :key="index">{{ t("แถว {0}", error.row) }} · {{ t(error.message) }}</li>
+                </ul>
+                <p v-if="capitalDrive.last_checked_at">{{ t("ตรวจล่าสุด") }} {{ new Date(capitalDrive.last_checked_at).toLocaleString(displayLocale, { timeZone: 'Asia/Bangkok' }) }}</p>
+                <p v-if="capitalDrive.last_synced_at">{{ t("ซิงก์สำเร็จล่าสุด") }} {{ new Date(capitalDrive.last_synced_at).toLocaleString(displayLocale, { timeZone: 'Asia/Bangkok' }) }}</p>
+                <div class="capital-drive-actions">
+                    <a class="capital-download" :href="capitalDrive.link" target="_blank" rel="noopener noreferrer">{{ t("เปิดไฟล์ใน Drive") }}</a>
+                    <button v-if="capitalDrive.status === 'error'" type="button" @click="openCapitalCsv">{{ t("อัปโหลด CSV จากเครื่อง") }}</button>
+                </div>
+            </div>
+            <button type="button" class="capital-drive-refresh" :disabled="capitalDriveBusy" @click="requestCapitalDrive()">{{ t("โหลดสถานะใหม่") }}</button>
+        </details>
+        <details ref="capitalCsvPanel" class="capital-csv">
+            <summary>{{ t("นำเข้า CSV") }}</summary>
+            <p>{{ t("วันที่ใช้ YYYY-MM-DD ตามเวลาไทย · ฝากใช้ deposit · ถอนใช้ withdrawal · สกุล THB หรือ USD") }}</p>
+            <p>{{ t("ใช้ FX ของวันทำรายการ · เว้น fx_rate, note และ reference ว่างได้") }}</p>
+            <div class="capital-csv-controls">
+                <a class="capital-download" :href="`${getApiBase()}/api/v1/trade/cash-flows/template.csv`" download="kabuji-capital-template.csv">{{ t("ดาวน์โหลดเทมเพลต CSV") }}</a>
+                <label>{{ t("ไฟล์ CSV") }}<input ref="capitalCsvInput" type="file" accept=".csv,text/csv" :disabled="capitalCsvBusy || capitalSaving || capitalPhase !== 'ready' || !capitalLedger?.snapshot_id" @change="selectCapitalCsv"></label>
+                <button type="button" :disabled="!capitalCsvFile || capitalCsvBusy || capitalSaving || capitalPhase !== 'ready'" @click="submitCapitalCsv()">{{ t("ตรวจไฟล์ CSV") }}</button>
+            </div>
+            <p v-if="capitalCsvBusy" role="status">{{ capitalSaving ? t("กำลังบันทึก…") : t("กำลังตรวจไฟล์ CSV…") }}</p>
+            <ul v-if="capitalCsvErrors.length" role="alert" class="capital-message capital-csv-list">
+                <li v-for="(error, index) in capitalCsvErrors" :key="index"><template v-if="error.row">{{ t("แถว {0}", error.row) }} · </template>{{ t(error.message) }}</li>
+            </ul>
+            <p v-if="capitalCsvResult" role="status" class="capital-message">{{ t("นำเข้าแล้ว {0} รายการ · ข้าม {1} รายการ · รอ sync {2} รายการ", capitalCsvResult.new, capitalCsvResult.duplicate + capitalCsvResult.voided, capitalCsvResult.pending) }}</p>
+            <div v-if="capitalCsvPreview">
+                <p role="status" class="capital-message">{{ t("ใหม่ {0} · ซ้ำ {1} · ยกเลิกแล้ว {2} · รอ sync {3}", capitalCsvPreview.counts.new, capitalCsvPreview.counts.duplicate, capitalCsvPreview.counts.voided, capitalCsvPreview.counts.pending) }}</p>
+                <ol class="capital-entries capital-csv-list" :aria-label="t('รายการในไฟล์ CSV')">
+                    <li v-for="row in capitalCsvPreview.rows" :key="row.row">
+                        <div><strong>{{ row.kind === 'deposit' ? t("ฝากเข้า") : t("ถอนออก") }} {{ capitalMoney(row.amount, row.currency) }} {{ row.currency }}</strong><small>{{ t("แถว {0}", row.row) }} · {{ new Date(row.occurred_at).toLocaleString(displayLocale, { timeZone: 'Asia/Bangkok', calendar: 'gregory' }) }} · FX {{ row.fx_rate ?? t("ไม่ได้บันทึก") }}<span v-if="row.note"> · {{ row.note }}</span></small></div>
+                        <small>{{ row.status === 'voided' ? t("ยกเลิกแล้ว") : row.status === 'duplicate' ? t("ข้ามรายการซ้ำ") : row.pending ? t("รอ snapshot หลังรายการนี้") : t("รายการใหม่") }}</small>
+                    </li>
+                </ol>
+                <button type="button" class="capital-submit" :disabled="!capitalCsvPreview.counts.new || capitalCsvBusy || capitalSaving || capitalPhase !== 'ready'" @click="submitCapitalCsv(true)">{{ t("ยืนยันนำเข้า {0} รายการ", capitalCsvPreview.counts.new) }}</button>
+            </div>
+        </details>
+        <ol class="capital-entries">
+            <li v-for="entry in capitalLedger?.entries || []" :key="entry.id" :class="{ 'is-void': entry.voided_at }" :data-entry-id="entry.id">
+                <div><strong>{{ entry.kind === 'deposit' ? t("ฝากเข้า") : t("ถอนออก") }} {{ capitalMoney(entry.amount, entry.currency) }}</strong><small>{{ new Date(entry.occurred_at).toLocaleString(displayLocale) }} · FX {{ entry.fx_rate ?? t("ไม่ได้บันทึก") }}<span v-if="entry.note"> · {{ entry.note }}</span></small><small v-if="entry.voided_at">{{ t("ยกเลิกแล้ว") }}</small><small v-else-if="!entry.included_in_comparison">{{ t("รอ snapshot หลังรายการนี้") }}</small></div>
+                <button v-if="!entry.voided_at" type="button" @click="voidCashFlow(entry)" :disabled="capitalSaving || capitalPhase !== 'ready'" :aria-label="t(&quot;ยกเลิกรายการ{0} {1}&quot;, entry.kind === 'deposit' ? 'ฝาก' : 'ถอน', capitalMoney(entry.amount, entry.currency))">{{ t("ยกเลิกรายการ") }}</button>
+            </li>
+        </ol>
+        <div v-if="capitalLedger?.entry_count > 50" class="capital-pagination"><button @click="loadCapitalLedger(Math.max(0, capitalOffset - 50))" :disabled="capitalOffset === 0 || capitalSaving">{{ t("ก่อนหน้า") }}</button><span>{{ capitalOffset + 1 }}–{{ Math.min(capitalOffset + 50, capitalLedger.entry_count) }} / {{ capitalLedger.entry_count }}</span><button @click="loadCapitalLedger(capitalOffset + 50)" :disabled="capitalOffset + 50 >= capitalLedger.entry_count || capitalSaving">{{ t("ถัดไป") }}</button></div>
+    </div>
+</section>
+
+<!-- KPI Cards -->
+<section class="personal-kpis grid grid-cols-1 md:grid-cols-3 gap-6 my-6" :aria-label="t('หุ้นส่วนตัว')">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <span class="text-xs font-medium text-slate-400">{{ t("มูลค่าหุ้นส่วนตัว") }}</span>
+        <div class="text-3xl font-extrabold mt-1 text-white font-mono">
+            {{ summaryMoney('total_market_value') }}
+        </div>
+        <div class="text-xs text-sky-400 font-mono mt-0.5">
+            ≈ {{ summaryMoney('total_market_value', true) }}
+        </div>
+        <div class="text-xs text-slate-500 mt-1 font-mono">
+            {{ t("Available Cash:") }} {{ summaryMoney('total_cash_balance') }}
+        </div>
+        <p class="fx-reference">{{ fxReference }}</p>
+        <p class="text-[10px] text-slate-500 mt-1">{{ t("มูลค่าหุ้นส่วนตัว · เงินสดแสดงแยก") }}</p>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <span class="text-xs font-medium text-slate-400">{{ t("กำไร/ขาดทุนหุ้นที่ยังถือ") }}</span>
+        <div :class="summary.total_unrealized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-500'" class="text-3xl font-extrabold mt-1 font-mono">
+            {{ summaryMoney('total_unrealized_pnl', false, true) }}
+        </div>
+        <div class="text-xs text-sky-400 mt-1">≈ {{ summaryMoney('total_unrealized_pnl', true, true) }}</div>
+        <div class="text-xs text-slate-500 mt-1">{{ t("Personal holdings · ไม่รวมเงินสด") }}</div>
+        <p class="fx-reference">{{ fxReference }}</p>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+        <div>
+            <span class="text-xs font-medium text-slate-400">{{ t("หุ้นที่ถือ") }}</span>
+            <div class="text-3xl font-extrabold mt-1 text-sky-400">{{ holdings.length }} {{ t("Assets") }}</div>
+        </div>
+        <div class="text-xs text-slate-500">{{ t("Synced with Webull Thailand Gateway") }}</div>
+    </div>
+</section>
+
+<details v-if="ownerAuthenticated && authRole === 'HUMAN'" class="live-orders" data-testid="ai-live-orders">
+    <summary class="live-orders-heading">
+        <span><strong>{{ t('คำสั่งจริงของ AI Main') }}</strong> <span class="live-orders-tag">LIVE</span></span>
+        <span v-if="agentLiveOrders.length" data-testid="ai-live-orders-latest">
+            {{ agentLiveOrders[0].symbol }} · {{ t(agentLiveOrders[0].side) }} · {{ liveOrderStatus(agentLiveOrders[0].status) }}
+            <small>{{ liveOrderOrigin(agentLiveOrders[0].origin) }}</small>
+        </span>
+        <span v-else-if="liveOrdersPhase === 'ready'">{{ t('ยังไม่มีคำสั่ง LIVE ใน AI Main') }}</span>
+        <span v-if="liveOrdersPhase === 'error' || liveOrdersPhase === 'stale'" role="status">{{ t(liveOrdersPhase === 'stale' ? 'แสดงสถานะที่อ่านได้ครั้งก่อน' : 'โหลดประวัติ LIVE ไม่สำเร็จ') }}</span>
+        <span v-else-if="liveOrdersPhase === 'loading'" role="status">{{ t('กำลังโหลดประวัติ LIVE…') }}</span>
+    </summary>
+    <div class="live-orders-content">
+        <div class="live-orders-controls">
+            <p>{{ t('สูงสุด 10 คำสั่งล่าสุดตามที่บันทึกใน AI Main') }}</p>
+            <button type="button" @click="loadAgentLiveOrders" :disabled="liveOrdersPhase === 'loading'">{{ t('รีเฟรชประวัติ LIVE') }}</button>
+        </div>
+        <ul v-if="agentLiveOrders.length" class="live-orders-list">
+            <li v-for="order in agentLiveOrders" :key="order.client_order_id" data-testid="ai-live-order" :data-origin="order.origin">
+                <div>
+                    <strong>{{ order.symbol }} · {{ t(order.side) }}</strong>
+                    <span class="live-orders-tag">{{ liveOrderOrigin(order.origin) }}</span>
+                </div>
+                <div>
+                    <strong>{{ liveOrderStatus(order.status) }}</strong>
+                    <span>{{ t('จับคู่ {0} / {1} หุ้น', liveOrderQuantity(order.filled_qty), liveOrderQuantity(order.quantity)) }}</span>
+                </div>
+                <time v-if="order.created_at" :datetime="order.created_at">{{ formatBkkTime(order.created_at) }}</time>
+                <small>{{ t('รหัสคำสั่ง {0}', order.client_order_id) }}</small>
+                <small v-if="order.agent_decision">{{ t('Decision {0} · Run {1}', order.agent_decision.decision_id, order.agent_decision.run_id) }}</small>
+            </li>
+        </ul>
+    </div>
+</details>
+
+<!-- Visual Analytics Grid -->
+<section id="portfolio-analytics" class="analytics-grid grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <!-- Dynamic Theme Pie Chart -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-slate-300">{{ t("GEMINI AI THEME ALLOCATION") }}</h2>
+            <span class="text-xs text-sky-400 font-mono bg-sky-950/60 px-2 py-0.5 rounded border border-sky-800/50">{{ currencyMode }}</span>
+        </div>
+        <div class="relative h-64 flex items-center justify-center">
+            <canvas id="themePieChart" role="img" :aria-label="t('สัดส่วนธีมพอร์ต เลือกธีมผ่านปุ่มด้านล่างได้')"></canvas>
+        </div>
+        <div class="theme-legend" :aria-label="t('เลือกธีมเพื่อกรอง Performance Leaders')">
+            <button v-for="theme in allocationLegend" :key="theme.name" @click="selectAllocationTheme(theme.name)" :aria-pressed="selectedAllocationTheme === theme.name">
+                <i :style="{ background: theme.color }"></i><span>{{ theme.name }}<small>{{ theme.percent }}% · {{ money(theme.value, 'USD') }}</small></span>
+            </button>
+        </div>
+        <p v-if="!allocationLegend.length" class="text-xs text-slate-500">{{ t("ยังไม่มีข้อมูลสัดส่วนธีม") }}</p>
+    </div>
+
+    <!-- Time-Series NAV & P&L Performance Chart -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 min-w-0 flex flex-col justify-between">
+        <div>
+            <!-- Header with Title, Stats and Timeframe Buttons -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wide">{{ t("มูลค่าหุ้นย้อนหลัง") }}</h2>
+                        <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-sky-400 border border-slate-700/60">
+                            {{ chartViewMode === 'pct' ? t("เปลี่ยนแปลงมูลค่า %") : t("STOCK VALUE") }}
+                        </span>
+                    </div>
+
+                    <!-- Log Change Stats Bar -->
+                    <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs">
+                        <span class="text-slate-400">
+                            {{ t("ช่วง") }} {{ selectedTf }}:
+                        </span>
+                        <span :class="activeStat.diff_amount >= 0 ? 'text-emerald-400' : 'text-rose-400'" class="font-bold font-mono">
+                            {{ money(activeStat.diff_amount, currencyMode, true) }}
+                            ({{ percent(activeStat.diff_pct) }})
+                        </span>
+                        <span class="text-slate-500 font-mono text-[11px]">
+                            {{ t("(จาก") }} {{ money(activeStat.start_val, currencyMode) }} ➔ {{ money(activeStat.latest_val, currencyMode) }})
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Right Controls: Mode Toggle & Timeframe Buttons -->
+                <div class="chart-controls flex flex-wrap items-center gap-2">
+                    <!-- Toggle Mode (Daily % vs NAV Value) -->
+                    <div class="bg-slate-950 p-0.5 rounded-lg border border-slate-800 flex text-xs">
+                        <button @click="setChartViewMode('pct')" :class="chartViewMode === 'pct' ? 'bg-sky-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'" class="px-2.5 py-1 rounded transition">
+                            {{ t("เปลี่ยนแปลง %") }}
+                        </button>
+                        <button @click="setChartViewMode('val')" :class="chartViewMode === 'val' ? 'bg-sky-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'" class="px-2.5 py-1 rounded transition">
+                            NAV {{ currencyMode }}
+                        </button>
+                    </div>
+
+                    <!-- Timeframe Buttons: 7D, 30D, 6M, 1Y, ALL -->
+                    <div class="bg-slate-950 p-0.5 rounded-lg border border-slate-800 flex text-xs">
+                        <button v-for="tf in ['7D', '30D', '6M', '1Y', 'ALL']" :key="tf" @click="setTimeframe(tf)"
+                            :class="selectedTf === tf ? 'bg-indigo-600 text-white font-bold shadow' : 'text-slate-400 hover:text-slate-200'"
+                            class="px-2 py-1 rounded transition text-xs font-mono">
+                            {{ tf }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <p class="nav-chart-hint">{{ t("แตะหรือชี้กราฟเพื่อดูรายละเอียด · % เป็นการเปลี่ยนแปลงมูลค่าหุ้น ไม่หักเงินเข้า–ออก · ประวัติแปลงด้วย FX อ้างอิงปัจจุบัน") }}</p>
+        </div>
+
+        <div id="navTrendChartContainer" class="relative h-72 w-full mt-1">
+            <canvas id="navTrendChart" role="img" :aria-label="t('มูลค่าหุ้นย้อนหลัง ดูยอดล่าสุดและการเปลี่ยนแปลงได้ด้านบน')"></canvas>
+            <p v-if="!rawNavData.length" class="nav-chart-empty">{{ t("ยังไม่มีประวัติ snapshot") }}</p>
+        </div>
+    </div>
+</section>
+
+<section class="leaders-section kabuji-deferred-section mb-6" aria-labelledby="leaders-title">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <h2 id="leaders-title" class="text-sm font-bold text-slate-300">{{ t("PERFORMANCE LEADERS") }} <small class="text-sky-300">{{ leadersTfLabel }}</small></h2>
+        <span v-if="loadingLeaders" role="status" class="text-xs text-sky-300">{{ t("กำลังโหลด…") }}</span>
+        <div class="leaders-timeframes" :aria-label="t('ช่วงเวลา Performance Leaders')">
+            <button v-for="tf in [{ id: '1d', label: t('วันนี้') }, { id: '1w', label: t('สัปดาห์นี้') }, { id: '1m', label: t('1 เดือน') }, { id: '3m', label: t('3 เดือน') }, { id: '1y', label: t('1 ปี') }, { id: 'all', label: t('สะสม') }]" :key="tf.id" @click="setLeadersTf(tf.id)" :aria-pressed="leadersTf === tf.id">{{ tf.label }}</button>
+        </div>
+        <button @click="isLeadersCollapsed = !isLeadersCollapsed" :aria-expanded="!isLeadersCollapsed" aria-controls="leaders-grid" class="text-xs text-slate-400">{{ isLeadersCollapsed ? t("▼ แสดง Leaders") : t("▲ ย่อ Leaders") }}</button>
+    </div>
+    <div v-if="selectedAllocationTheme" class="theme-filter" role="status">{{ t("ธีม:") }} {{ selectedAllocationTheme }}<button @click="selectAllocationTheme(null)">{{ t("ล้างตัวกรอง") }}</button></div>
+    <div v-show="!isLeadersCollapsed" class="leaders-tabs" role="tablist" :aria-label="t('ประเภท Performance Leaders')">
+        <button id="leaders-stocks-tab" role="tab" :aria-selected="leadersMobileTab === 'stocks'" aria-controls="leaders-grid" @click="leadersMobileTab = 'stocks'">{{ t("หุ้นรายตัว") }}</button>
+        <button id="leaders-themes-tab" role="tab" :aria-selected="leadersMobileTab === 'themes'" aria-controls="leaders-grid" @click="leadersMobileTab = 'themes'">{{ t("รายธีม") }}</button>
+    </div>
+    <p v-if="leadersLoadError" class="leaders-error" role="alert">{{ t(leadersLoadError) }} {{ t("· รายการเดิมอาจไม่ใช่ข้อมูลล่าสุด") }} <button type="button" @click="loadPerformanceLeaders">{{ t("ลองใหม่") }}</button></p>
+    <div id="leaders-grid" v-show="!isLeadersCollapsed" class="leaders-grid" :class="'show-' + leadersMobileTab">
+        <article v-for="group in leaderGroups" :key="group.id" class="leader-card" :class="group.kind" :aria-label="group.title">
+            <h3 :class="group.gain ? 'text-emerald-400' : 'text-rose-400'">{{ group.title }}</h3>
+            <div v-if="group.kind === 'stocks'" class="leader-rows">
+                <button v-for="stock in group.items" :key="stock.symbol" class="leader-row" @click="selectSymbolForChart(stock.symbol)" :aria-label="stock.symbol + &quot; &quot; + t('เปิด Chart')">
+                    <div class="leader-name"><strong>{{ stock.symbol }}</strong><small>{{ stock.theme }}</small><span>{{ money(stock.price ?? stock.last_price, stock.currency || 'USD') }}</span><span class="row-action">{{ t("Chart") }}</span></div>
+                    <div class="sparkline"><svg v-if="sparklinePoints(stock)" viewBox="0 0 76 28" role="img" :aria-label="t('แนวโน้มราคา 7 วันของ {0}', stock.symbol)" :class="sparklineRising(stock) ? 'text-emerald-400' : 'text-rose-400'"><polyline :points="sparklinePoints(stock)" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" /></svg><small>{{ sparklinePoints(stock) ? '7D' : t("7D ไม่มีข้อมูล") }}</small></div>
+                    <div class="leader-return" :class="Number(stock.pnl_percent) >= 0 ? 'text-emerald-400' : 'text-rose-400'"><strong>{{ percent(stock.pnl_percent) }}</strong><small>{{ money(stock.unrealized_pnl_usd, 'USD', true) }}</small></div>
+                </button>
+            </div>
+            <div v-else class="leader-rows">
+                <button v-for="theme in group.items" :key="theme.theme" class="leader-row" @click="selectThemeForBatch(theme.theme)">
+                    <div class="leader-name"><strong>{{ theme.theme }}</strong><small>{{ theme.stock_count }} {{ t("หุ้น ·") }} {{ money(theme.market_value_usd, 'USD') }}</small><span class="row-action">{{ t("จัดการธีม") }}</span></div>
+                    <div class="leader-return" :class="Number(theme.pnl_percent) >= 0 ? 'text-emerald-400' : 'text-rose-400'"><strong>{{ percent(theme.pnl_percent) }}</strong><small>{{ money(theme.unrealized_pnl_usd, 'USD', true) }}</small></div>
+                </button>
+            </div>
+            <p v-if="!group.items.length" class="leader-empty" role="status">{{ leaderEmptyText(group) }}</p>
+        </article>
+    </div>
+</section>
+
+
+<!-- All Real Holdings Table -->
+<section data-testid="personal-holdings" class="kabuji-deferred-section bg-slate-900 border border-slate-800 rounded-xl p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-2">
+            <h2 class="text-sm font-semibold text-slate-300">{{ t("หุ้นส่วนตัวที่ถืออยู่") }}</h2>
+            <span class="text-xs bg-slate-800 text-slate-400 px-2.5 py-0.5 rounded-full font-mono">{{ holdingsSearchQuery ? displayedHoldings.length + ' / ' + holdings.length : holdings.length }} {{ t("Assets") }}</span>
+        </div>
+
+        <!-- Quick Search, Sort & CSV Export Controls -->
+        <div class="kabuji-holdings-toolbar">
+            <input type="search"
+                v-model.trim="holdingsSearchQuery"
+                data-testid="holdings-search-input"
+                :aria-label="t('ค้นหาหุ้นหรือธีมในพอร์ต')"
+                :placeholder="t('ค้นหาหุ้น / ธีม...')"
+                class="kabuji-holdings-search">
+            <div class="holdings-sort flex items-center gap-2 text-xs">
+                <span class="text-slate-400 text-[11px] font-medium mr-1">{{ t("จัดเรียง") }}</span>
+                <button @click="setSortMode('worst')"
+                    :class="sortMode === 'worst' ? 'bg-rose-600 text-white font-bold shadow' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'"
+                    class="px-2.5 py-1 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                    <span>{{ t("ขาดทุนมากสุด") }}</span>
+                </button>
+                <button @click="setSortMode('best')"
+                    :class="sortMode === 'best' ? 'bg-emerald-600 text-white font-bold shadow' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'"
+                    class="px-2.5 py-1 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                    <span>{{ t("กำไร/ขาดทุนน้อยสุด") }}</span>
+                </button>
+                <button @click="setSortMode('value')"
+                    :class="sortMode === 'value' ? 'bg-sky-600 text-white font-bold shadow' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'"
+                    class="px-2.5 py-1 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                    <span>{{ t("มูลค่าสูงสุด") }}</span>
+                </button>
+                <button @click="setSortMode('symbol')"
+                    :class="sortMode === 'symbol' ? 'bg-indigo-600 text-white font-bold shadow' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'"
+                    class="px-2.5 py-1 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                    <span>A–Z</span>
+                </button>
+                <button v-if="sortMode !== 'none'" @click="setSortMode('none')"
+                    class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 transition text-[11px] cursor-pointer">
+                    {{ t("✕ ลำดับเดิม") }}
+                </button>
+            </div>
+            <button type="button"
+                @click="exportHoldingsCsv"
+                :disabled="!displayedHoldings.length"
+                data-testid="export-holdings-csv"
+                class="kabuji-export-btn">
+                {{ t("ส่งออก CSV") }}
+            </button>
+        </div>
+    </div>
+
+    <div class="mobile-holdings" :aria-label="t('รายการหุ้นส่วนตัว')">
+        <article v-for="h in displayedHoldings" :key="h.symbol" class="holding-card" :data-holding-symbol="h.symbol">
+            <div class="holding-card-header">
+                <button class="holding-chart" type="button" @click="selectSymbolForChart(h.symbol)" :aria-label="t('ดูกราฟ') + &quot; &quot; + h.symbol"><strong>{{ h.symbol }}</strong><span>{{ t("Chart") }}</span></button>
+                <div class="holding-pnl" :class="valueTone(h.unrealized_pnl)"><span>{{ t("กำไร/ขาดทุน") }}</span><strong>{{ money(h.unrealized_pnl, h.currency, true) }}</strong><small>{{ percent(h.pnl_percent) }}</small></div>
+            </div>
+            <p class="holding-theme">{{ h.theme || t("ไม่มีธีม") }}</p>
+            <div class="holding-market"><span>{{ t("มูลค่าหุ้น ·") }} {{ currencyMode }}</span><strong>{{ money(h.market_value, h.currency) }} <span v-if="holdingWeightPct(h) !== null" class="ml-1 inline-block text-[11px] font-mono px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20" data-testid="holding-weight-badge">{{ t("{0}% ของหุ้นส่วนตัว", holdingWeightPct(h).toFixed(1)) }}</span></strong></div>
+            <details class="holding-details"><summary>{{ t("จำนวนและต้นทุน") }}</summary><dl>
+                <div><dt>{{ t("จำนวนหุ้น") }}</dt><dd>{{ holdingQuantity(h.quantity) }}</dd></div>
+                <div><dt>{{ t("ต้นทุนเฉลี่ย ·") }} {{ currencyMode }}</dt><dd>{{ money(h.cost_price, h.currency) }}</dd></div>
+                <div><dt>{{ t("ราคาล่าสุด ·") }} {{ currencyMode }}</dt><dd>{{ money(h.last_price, h.currency) }}</dd></div>
+            </dl><p>{{ t("สกุลราคาเดิม:") }} {{ h.currency }}</p></details>
+        </article>
+    </div>
+    <p v-if="!holdings.length" class="holdings-empty">{{ t("ยังไม่มีรายการถือครอง") }}</p>
+    <p v-else-if="!displayedHoldings.length" class="holdings-empty" role="status">
+        {{ t("ไม่พบหุ้นที่ตรงกับคำค้นหา") }}
+        <button type="button" @click="holdingsSearchQuery = ''" class="underline text-sky-400 ml-2 cursor-pointer">{{ t("ล้างคำค้นหา") }}</button>
+    </p>
+    <div class="holdings-table kabuji-table-scroll overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="text-xs text-slate-400 border-b border-slate-800 select-none">
+                <tr>
+                    <th class="py-2.5">{{ t("SYMBOL") }}</th>
+                    <th class="py-2.5">{{ t("THEME (BY GEMINI)") }}</th>
+                    <th class="py-2.5">{{ t("QTY") }}</th>
+                    <th class="py-2.5">{{ t("AVG COST") }}</th>
+                    <th class="py-2.5">{{ t("LAST PRICE") }}</th>
+                    <th class="py-2.5">{{ t("MARKET VALUE") }}</th>
+                    <th class="py-2.5 cursor-pointer hover:text-sky-400 transition" @click="togglePnlSort" :title="t('คลิกเพื่อสลับการเรียง ขาดทุนมากสุด / กำไรมากสุด')">
+                        <div class="flex items-center gap-1.5">
+                            <span>{{ t("UNREALIZED P&amp;L") }}</span>
+                            <span v-if="sortMode === 'worst'" class="text-rose-400 font-bold text-[11px]">{{ t("▼ ขาดทุนมากสุด") }}</span>
+                            <span v-else-if="sortMode === 'best'" class="text-emerald-400 font-bold text-[11px]">{{ t("▲ กำไรมากสุด") }}</span>
+                            <span v-else class="text-slate-500 text-xs">⇅</span>
+                        </div>
+                    </th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800">
+                <tr v-for="h in displayedHoldings" :key="h.symbol"
+                    @click="selectSymbolForChart(h.symbol)"
+                    class="hover:bg-slate-800/60 cursor-pointer transition group"
+                    :class="tvSymbol === h.symbol ? 'bg-sky-950/40 border-l-2 border-sky-400' : ''"
+                    :title="t('คลิกเพื่อดูกราฟเทคนิคัล TradingView')">
+                    <td class="py-2.5 font-bold">
+                        <div class="flex items-center gap-1.5">
+                            <span class="group-hover:text-sky-300 transition">{{ h.symbol }}</span>
+                        </div>
+                    </td>
+                    <td class="py-2.5 text-xs text-sky-400">{{ h.theme }}</td>
+                    <td class="py-2.5 font-mono">{{ formatNum(h.quantity) }}</td>
+                    <td class="py-2.5 font-mono">{{ money(h.cost_price, h.currency) }}</td>
+                    <td class="py-2.5 font-mono">{{ money(h.last_price, h.currency) }}</td>
+                    <td class="py-2.5 font-mono">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span>{{ money(h.market_value, h.currency) }}</span>
+                            <span v-if="holdingWeightPct(h) !== null" class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20 font-mono" data-testid="holding-weight-badge">
+                                {{ t("{0}% ของหุ้นส่วนตัว", holdingWeightPct(h).toFixed(1)) }}
+                            </span>
+                        </div>
+                        <div class="text-[10px] text-slate-400 font-mono">{{ h.currency }} {{ t("quote") }}</div>
+                    </td>
+                    <td :class="h.unrealized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-500'" class="py-2.5 font-mono">
+                        <div class="flex items-center gap-1.5">
+                            <span>{{ h.unrealized_pnl >= 0 ? '+' : '' }}{{ money(h.unrealized_pnl, h.currency) }}</span>
+                            <span v-if="h.pnl_percent !== undefined" class="text-[11px] font-semibold px-1.5 py-0.5 rounded font-mono"
+                                :class="h.pnl_percent >= 0 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'">
+                                {{ h.pnl_percent >= 0 ? '+' : '' }}{{ h.pnl_percent }}%
+                            </span>
+                        </div>
+                        <div v-if="h.currency === 'THB'" class="text-[10px] text-slate-400 font-mono">
+                            {{ h.currency }} {{ t("quote") }}
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+</div>
